@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./public/stoic-wordmark.svg" alt="Stoic logo" width="180" />
+<img src="./public/stoic-wordmark.png" alt="Stoic logo" width="180" />
 
 <h1>Stoic</h1>
 
