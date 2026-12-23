@@ -1,0 +1,1741 @@
+(function () {
+  'use strict';
+
+  // ---------- Constants ----------
+
+  const VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+  const TOKEN_RE = /^[A-Za-z0-9_-]{20,128}$/;
+  const ROOM_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
+  const ROOM_KEY = 'stoic-room';
+  const DRIFT_OK = 1.5;
+  const SEEK_OK = 0.75;
+  const GATE_DELAY_MS = 2500;
+  const YT_TIMEOUT_MS = 10000;
+  const EMIT_TIMEOUT_MS = 8000;
+  const SYNC_NOTE_MS = 3000;
+  const CHAT_KEEP = 50;
+  const CHAT_DOM_LIMIT = 200;
+  const SEARCH_MAX = 200;
+  const LIVE_SEARCH_MIN = 3;
+  const LIVE_SEARCH_DEBOUNCE_MS = 650;
+  const SEARCH_LINK_RE = /^(https?:|www\.|(m\.)?youtube\.com|youtu\.be)/i;
+  const PLAYER_STATE = { ENDED: 0, PLAYING: 1, BUFFERING: 3 };
+
+  // Resume errors that mean the stored room can no longer be used.
+  const RESUME_CLEARS = [
+    'not_member', 'not_found', 'session_expired', 'no_session', 'unauthorized', 'bad_input',
+  ];
+
+  const MESSAGES = {
+    offline: 'Still connecting, or you are offline. Wait a moment and try again.',
+    timeout: 'The server did not answer. Check your connection and try again.',
+    not_member: 'You are no longer in this room.',
+    not_host: 'Only the host can do that.',
+    banned: 'You were removed from this room, so this link cannot be used to rejoin.',
+    locked: 'This room is locked. Ask the host to unlock it.',
+    full: 'This room is full.',
+    invite_invalid: 'This invite link is not valid. Ask the host for a new one.',
+    invite_expired: 'This invite link has expired. Ask the host for a new one.',
+    bad_input: 'That request was not valid. Check it and try again.',
+    bad_target: 'That person cannot be removed.',
+    empty: 'Add a video to the queue first.',
+    queue_full: 'The queue is full. Wait for a video to finish.',
+    limit_rooms: 'You have reached the room limit for now. Try again later.',
+    capacity: 'Stoic is at capacity right now. Try again later.',
+    not_found: 'That room no longer exists.',
+    rate_limited: 'Too many requests. Wait a moment and try again.',
+    session_expired: 'Your session ended. Reload the page to continue.',
+    invalid_link: 'That is not a YouTube video link or video ID.',
+    video_not_found: 'That video does not exist or has been removed.',
+    not_embeddable: 'That video cannot be played in an embedded player.',
+    lookup_failed: 'Stoic could not check that video right now. Try again later.',
+    server_error: 'Something went wrong on the server. Try again.',
+    search_disabled: 'Search is not available on this server. Paste a link or video ID instead.',
+    bad_query: 'That search is not valid. Try different words.',
+    search_failed: 'Search failed. Try again in a moment.',
+    no_session: 'Your session is not active. Reload the page.',
+    busy: 'Stoic is busy right now. Try again shortly.',
+    unauthorized: 'Your session is not active. Reload the page to continue.',
+    too_many_connections: 'Too many open connections from this network. Close other Stoic tabs and reload.',
+    forbidden: 'The request was blocked. Reload the page and try again.',
+    bad_request: 'That request could not be understood.',
+    name_required: 'Enter your display name first.',
+  };
+
+  const ENDED_MESSAGES = {
+    removed: 'The host removed you from this room.',
+    closed: 'The host left, so this room is closed.',
+    idle: 'This room closed after a day without activity.',
+    session_ended: 'You logged out, so you left the room.',
+    session_expired: 'Your session ended. Start or join a room again.',
+  };
+
+  const PLAYER_ERRORS = {
+    2: 'This video link is not valid.',
+    5: 'This video cannot play in this browser.',
+    100: 'This video was removed or is private.',
+    101: 'The video owner does not allow embedded playback.',
+    150: 'The video owner does not allow embedded playback.',
+  };
+
+  const CONNECTION_TEXT = {
+    connecting: 'Connecting…',
+    connected: 'Connected',
+    reconnecting: 'Reconnecting…',
+    disconnected: 'Disconnected. Reload the page to continue.',
+  };
+
+  const KICK_CONFIRM =
+    'Removing someone ends their place in the room. If they still have the invite link, they can try to rejoin, so replace the link too.';
+  const LEAVE_HOST_CONFIRM = 'Leaving as host closes the room for everyone. Continue?';
+  const NO_TOKEN_NOTICE =
+    'This link isn’t kept after a page reload. Create a new link to share. The old link stops working.';
+
+  const TABS = [
+    { key: 'queue', tab: 'tab-queue', panel: 'panel-queue' },
+    { key: 'chat', tab: 'tab-chat', panel: 'panel-chat' },
+    { key: 'people', tab: 'tab-people', panel: 'panel-people' },
+  ];
+
+  // ---------- State ----------
+
+  const S = {
+    socket: null,
+    searchEnabled: false,
+    roomId: null,
+    isHost: false,
+    locked: false,
+    hostOnlyControl: false,
+    queue: [],
+    members: [],
+    chat: [],
+    state: null,
+    serverOffset: 0,
+    inviteToken: null,
+    inviteExpiresAt: null,
+    listening: false,
+    apiReady: false,
+    player: null,
+    playerReady: false,
+    playerFailed: false,
+    playerError: null,
+    currentVideoId: null,
+    endedFor: null,
+    syncNote: '',
+    syncNoteTimer: null,
+    gateTimer: null,
+    liveSearchTimer: null,
+    searchSeq: 0,
+    searchCache: new Map(),
+    freshStartUntil: 0,
+    recentIds: [],
+    autoQueuedFor: null,
+    autoplayEnabled: true,
+    skipVotes: { count: 0, needed: 1 },
+  };
+
+  // ---------- Small helpers ----------
+
+  const $ = (id) => document.getElementById(id);
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function setStatus(id, text) {
+    $(id).textContent = text || '';
+  }
+
+  function setBusy(button, busy) {
+    button.disabled = busy;
+    button.setAttribute('aria-busy', String(busy));
+  }
+
+  function openDialog(id) {
+    const dialog = $(id);
+    if (typeof dialog.showModal === 'function') {
+      if (!dialog.open) dialog.showModal();
+    } else {
+      dialog.setAttribute('open', '');
+    }
+  }
+
+  function closeDialog(id) {
+    const dialog = $(id);
+    if (typeof dialog.close === 'function') {
+      if (dialog.open) dialog.close();
+    } else {
+      dialog.removeAttribute('open');
+    }
+  }
+
+  function validTime(ms) {
+    if (ms === null || ms === undefined) return null;
+    const n = Number(ms);
+    if (!Number.isFinite(n)) return null;
+    const date = new Date(n);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+
+  function formatClock(ms) {
+    const date = validTime(ms);
+    return date ? date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+  }
+
+  function formatTime(sec) {
+    const total = Math.max(0, Math.floor(Number(sec) || 0));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    const pad = (n) => String(n).padStart(2, '0');
+    return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+  }
+
+  function formatViews(n) {
+    const num = Number(n) || 0;
+    if (num <= 0) return '';
+    if (num >= 1e9) return `${(num / 1e9).toFixed(1).replace(/\.0$/, '')}B views`;
+    if (num >= 1e6) return `${(num / 1e6).toFixed(1).replace(/\.0$/, '')}M views`;
+    if (num >= 1e3) return `${(num / 1e3).toFixed(1).replace(/\.0$/, '')}K views`;
+    return `${num} views`;
+  }
+
+  function makeThumb(videoId, title) {
+    const img = document.createElement('img');
+    img.className = 'thumb';
+    img.src = `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/mqdefault.jpg`;
+    img.alt = '';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.addEventListener('error', () => {
+      const parent = img.parentElement;
+      if (parent) parent.classList.add('no-thumb');
+      img.remove();
+    });
+    return img;
+  }
+
+  function getName() {
+    return $('name').value.trim();
+  }
+
+  class AppError extends Error {
+    constructor(code) {
+      super(code);
+      this.name = 'AppError';
+      this.code = code;
+    }
+  }
+
+  function errorText(err) {
+    const code = err && err.code;
+    return (code && MESSAGES[code]) || MESSAGES.server_error;
+  }
+
+  // ---------- Storage (room ID only, tab-scoped) ----------
+
+  function storedRoomId() {
+    try {
+      const value = sessionStorage.getItem(ROOM_KEY);
+      return value && ROOM_ID_RE.test(value) ? value : null;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function storeRoom(id) {
+    try {
+      sessionStorage.setItem(ROOM_KEY, id);
+    } catch (err) {
+      /* storage unavailable: resume will not work after a reload */
+    }
+  }
+
+  function clearStoredRoom() {
+    try {
+      sessionStorage.removeItem(ROOM_KEY);
+    } catch (err) {
+      /* ignore */
+    }
+  }
+
+  // ---------- Network ----------
+
+  // Plain HTTP call to our own server. Sends the CSRF header on every request.
+  async function api(path, method) {
+    let response;
+    try {
+      response = await fetch(path, {
+        method: method || 'GET',
+        credentials: 'same-origin',
+        headers: { 'X-Stoic': '1' },
+      });
+    } catch (err) {
+      throw new AppError('offline');
+    }
+    let data = null;
+    try {
+      data = await response.json();
+    } catch (err) {
+      data = null;
+    }
+    if (!response.ok) {
+      const code = (data && data.error) || (response.status === 429 ? 'rate_limited' : 'server_error');
+      throw new AppError(code);
+    }
+    return data;
+  }
+
+  // Socket call with an acknowledgement. Resolves with the ack, or rejects with AppError.
+  function emit(event, payload) {
+    return new Promise((resolve, reject) => {
+      if (!S.socket || !S.socket.connected) {
+        reject(new AppError('offline'));
+        return;
+      }
+      let done = false;
+      const timer = setTimeout(() => {
+        if (done) return;
+        done = true;
+        reject(new AppError('timeout'));
+      }, EMIT_TIMEOUT_MS);
+      S.socket.emit(event, payload || {}, (ack) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        if (ack && ack.ok) {
+          resolve(ack);
+        } else {
+          reject(new AppError((ack && ack.error) || 'server_error'));
+        }
+      });
+    });
+  }
+
+  function setConnection(state) {
+    const node = $('connection');
+    node.dataset.state = state;
+    node.textContent = CONNECTION_TEXT[state] || CONNECTION_TEXT.disconnected;
+  }
+
+  // ---------- Views and lobby ----------
+
+  const VIEWS = ['landing', 'lobby', 'room'];
+
+  function showView(name) {
+    for (const view of VIEWS) {
+      $(`view-${view}`).hidden = view !== name;
+    }
+  }
+
+  function showLobbyError(message) {
+    $('lobby-error').textContent = message || '';
+    $('lobby-error').hidden = !message;
+  }
+
+  function renderResumeBox() {
+    $('resume-box').hidden = !(storedRoomId() && !S.roomId);
+  }
+
+  function openLobby(focus) {
+    showView('lobby');
+    renderResumeBox();
+    (focus === 'join' ? $('invite') : $('name')).focus();
+  }
+
+  // Accepts a bare token, or a same-origin link containing ?join=.
+  function parseInvite(raw) {
+    const text = String(raw || '').trim();
+    if (!text) return null;
+    if (TOKEN_RE.test(text)) return text;
+    try {
+      const url = new URL(text, window.location.origin);
+      if (url.origin !== window.location.origin) return null;
+      const token = url.searchParams.get('join');
+      return token && TOKEN_RE.test(token) ? token : null;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  // Reads ?join= from the address bar, removes it, and prefills the join field.
+  // The user still presses Join, so a link never joins a room by itself.
+  function readJoinLink() {
+    const raw = new URLSearchParams(window.location.search).get('join');
+    if (raw === null) return false;
+    window.history.replaceState(null, '', window.location.pathname);
+    const token = parseInvite(raw);
+    $('invite').value = token || '';
+    if (!token) showLobbyError(MESSAGES.invite_invalid);
+    return true;
+  }
+
+  // ---------- Session and socket ----------
+
+  async function ensureSession() {
+    const data = await api('/api/session', 'POST');
+    S.searchEnabled = Boolean(data && data.searchEnabled);
+    renderSearchAvailability();
+    connectSocket();
+  }
+
+  function connectSocket() {
+    if (S.socket) return;
+    if (typeof window.io !== 'function') {
+      setConnection('disconnected');
+      showView('lobby');
+      showLobbyError('The connection library did not load. Reload the page to try again.');
+      return;
+    }
+    const socket = window.io({ autoConnect: false });
+    S.socket = socket;
+    socket.on('connect', onSocketConnect);
+    socket.on('disconnect', onSocketDisconnect);
+    socket.on('connect_error', onSocketConnectError);
+    socket.on('room:update', onRoomUpdate);
+    socket.on('state', onStateEvent);
+    socket.on('chat', onChatEvent);
+    socket.on('kicked', onKicked);
+    setConnection('connecting');
+    socket.connect();
+  }
+
+  async function onSocketConnect() {
+    setConnection('connected');
+    const id = S.roomId || storedRoomId();
+    if (!id) return;
+    try {
+      const snap = await emit('room:resume', { roomId: id });
+      enterRoom(snap, null, { focus: false });
+    } catch (err) {
+      if (RESUME_CLEARS.includes(err.code)) {
+        leaveRoom(errorText(err));
+      } else if (!S.roomId) {
+        showView('lobby');
+        showLobbyError(errorText(err));
+        renderResumeBox();
+      }
+    }
+  }
+
+  function onSocketDisconnect(reason) {
+    if (reason === 'io client disconnect') return;
+    setConnection('reconnecting');
+    if (reason === 'io server disconnect' && S.socket) {
+      setTimeout(() => {
+        if (S.socket && !S.socket.connected) S.socket.connect();
+      }, 1000);
+    }
+  }
+
+  function onSocketConnectError(err) {
+    const message = err && err.message;
+    if (message === 'unauthorized' || message === 'too_many_connections') {
+      if (S.socket) S.socket.disconnect();
+      setConnection('disconnected');
+      leaveRoom(MESSAGES[message]);
+      return;
+    }
+    setConnection('reconnecting');
+  }
+
+  function onRoomUpdate(data) {
+    if (!S.roomId || !data) return;
+    const previous = S.members;
+    applyRoomFields(data);
+    announceChanges(previous, S.members);
+    renderAll();
+  }
+
+  function onStateEvent(st) {
+    if (!S.roomId) return;
+    applyServerState(st);
+    syncPlayer(S.listening);
+    renderQueue();
+    renderNow();
+    renderControls();
+  }
+
+  function onChatEvent(msg) {
+    if (!S.roomId || !msg) return;
+    S.chat.push(msg);
+    if (S.chat.length > CHAT_KEEP) S.chat.splice(0, S.chat.length - CHAT_KEEP);
+    appendChat(msg);
+    if (['🔥', '❤️', '👏', '💯'].includes(String(msg.text || '').trim())) {
+      spawnReaction(msg.text.trim());
+    }
+  }
+
+  function onKicked(data) {
+    const reason = data && data.reason;
+    leaveRoom(ENDED_MESSAGES[reason] || MESSAGES.session_expired);
+  }
+
+  // ---------- Room state ----------
+
+  function applyRoomFields(data) {
+    S.isHost = data.isHost === true;
+    S.locked = data.locked === true;
+    S.hostOnlyControl = data.hostOnlyControl === true;
+    S.queue = Array.isArray(data.queue) ? data.queue : [];
+    S.members = Array.isArray(data.members) ? data.members : [];
+    if (data.skipVotes && typeof data.skipVotes === 'object') {
+      S.skipVotes = {
+        count: Number(data.skipVotes.count) || 0,
+        needed: Math.max(1, Number(data.skipVotes.needed) || 1),
+      };
+    }
+  }
+
+  function applyServerState(st) {
+    if (!st || typeof st !== 'object') {
+      S.state = null;
+      return;
+    }
+    const serverNow = Number(st.serverNow);
+    if (Number.isFinite(serverNow)) S.serverOffset = serverNow - Date.now();
+    const updatedAt = Number(st.updatedAt);
+    const position = Number(st.position);
+    S.state = {
+      videoId: typeof st.videoId === 'string' && VIDEO_ID_RE.test(st.videoId) ? st.videoId : null,
+      playing: st.playing === true,
+      position: Number.isFinite(position) ? position : 0,
+      updatedAt: Number.isFinite(updatedAt) ? updatedAt : Date.now(),
+    };
+  }
+
+  function enterRoom(snap, invite, opts) {
+    const options = opts || {};
+    if (!snap || !ROOM_ID_RE.test(snap.roomId || '')) {
+      throw new AppError('server_error');
+    }
+    if (S.roomId !== snap.roomId) {
+      resetPlayer();
+      S.listening = false;
+      S.inviteToken = null;
+      S.inviteExpiresAt = null;
+    }
+    S.roomId = snap.roomId;
+    storeRoom(snap.roomId);
+    applyRoomFields(snap);
+    applyServerState(snap.state);
+    S.chat = Array.isArray(snap.chat) ? snap.chat.slice(-CHAT_KEEP) : [];
+    if (invite && invite.token) {
+      S.inviteToken = invite.token;
+      S.inviteExpiresAt = invite.expiresAt;
+    } else if (snap.invite && snap.invite.expiresAt) {
+      S.inviteExpiresAt = snap.invite.expiresAt;
+    }
+    showView('room');
+    ensurePlayer();
+    renderAll();
+    renderChat();
+    syncPlayer(S.listening);
+    if (options.focus) {
+      const title = $('room-title');
+      title.tabIndex = -1;
+      title.focus();
+    }
+  }
+
+  function leaveRoom(message) {
+    resetPlayer();
+    clearStoredRoom();
+    clearTimeout(S.gateTimer);
+    clearTimeout(S.syncNoteTimer);
+    S.roomId = null;
+    S.isHost = false;
+    S.locked = false;
+    S.hostOnlyControl = false;
+    S.queue = [];
+    S.members = [];
+    S.chat = [];
+    S.state = null;
+    S.inviteToken = null;
+    S.inviteExpiresAt = null;
+    S.listening = false;
+    S.syncNote = '';
+    closeDialog('invite-dialog');
+    closeDialog('settings-dialog');
+    $('chat-log').replaceChildren();
+    $('queue').replaceChildren();
+    $('members').replaceChildren();
+    $('results').hidden = true;
+    setStatus('add-status', '');
+    setStatus('add-error', '');
+    setStatus('people-status', '');
+    setStatus('chat-error', '');
+    hideGate();
+    showView('lobby');
+    showLobbyError(message || '');
+    renderResumeBox();
+    updateSync();
+  }
+
+  function canControl() {
+    return S.isHost || !S.hostOnlyControl;
+  }
+
+  function memberName(memberId) {
+    const member = S.members.find((m) => m.memberId === memberId);
+    return member ? member.name : 'Someone who left';
+  }
+
+  function announceChanges(previous, next) {
+    if (!previous.length) return;
+    const previousIds = new Set(previous.map((m) => m.memberId));
+    const nextIds = new Set(next.map((m) => m.memberId));
+    const joined = next.filter((m) => !previousIds.has(m.memberId) && !m.isYou);
+    const left = previous.filter((m) => !nextIds.has(m.memberId) && !m.isYou);
+    const parts = [
+      ...joined.map((m) => `${m.name} joined.`),
+      ...left.map((m) => `${m.name} left.`),
+    ];
+    if (parts.length) setStatus('people-status', parts.join(' '));
+  }
+
+  // ---------- Rendering ----------
+
+  function renderAll() {
+    renderHeader();
+    renderQueue();
+    renderNow();
+    renderMembers();
+    renderControls();
+    syncSettingsInputs();
+  }
+
+  function renderHeader() {
+    const host = S.members.find((m) => m.isHost);
+    $('room-title').textContent = 'Listening room';
+    $('room-sub').textContent = `Hosted by ${host ? host.name : 'the host'} · Private and invite-only`;
+    renderInviteButtons();
+  }
+
+  function renderInviteButtons() {
+    $('invite-btn').hidden = !S.isHost;
+    $('settings-btn').hidden = !S.isHost;
+  }
+
+  function renderQueue() {
+    const list = $('queue');
+    list.replaceChildren();
+    const loaded = Boolean(S.state && S.state.videoId);
+    S.queue.forEach((item, index) => {
+      const current = index === 0 && loaded && S.state.videoId === item.videoId;
+      const li = el('li', current ? 'current' : '');
+      if (current) li.setAttribute('aria-current', 'true');
+      if (item.videoId && VIDEO_ID_RE.test(item.videoId)) {
+        li.append(makeThumb(item.videoId, item.title));
+      } else {
+        li.classList.add('no-thumb');
+      }
+      const main = el('div', 'item-main');
+      main.append(el('span', 'title', item.title || 'Untitled video'));
+      const meta = el('span', 'meta');
+      meta.append('Added by ', el('span', 'added', memberName(item.addedBy)));
+      main.append(meta);
+      li.append(main);
+      if (current) {
+        li.append(el('span', 'badge', 'Current'));
+      } else if (canControl()) {
+        const ctrls = el('div', 'queue-item-actions');
+        if (index > 1) {
+          const up = el('button', 'q-btn', '↑');
+          up.type = 'button';
+          up.dataset.qmove = item.id;
+          up.dataset.dir = 'up';
+          up.setAttribute('aria-label', `Move “${item.title}” up`);
+          ctrls.append(up);
+        }
+        if (index < S.queue.length - 1) {
+          const dn = el('button', 'q-btn', '↓');
+          dn.type = 'button';
+          dn.dataset.qmove = item.id;
+          dn.dataset.dir = 'down';
+          dn.setAttribute('aria-label', `Move “${item.title}” down`);
+          ctrls.append(dn);
+        }
+        const rm = el('button', 'q-btn q-rm', '×');
+        rm.type = 'button';
+        rm.dataset.qrm = item.id;
+        rm.setAttribute('aria-label', `Remove “${item.title}” from queue`);
+        ctrls.append(rm);
+        li.append(ctrls);
+      }
+      list.append(li);
+    });
+    $('queue-count').textContent = String(S.queue.length);
+    $('queue-empty').hidden = S.queue.length > 0;
+    if (S.queue.length === 0) {
+      const msg = $('add-status').textContent;
+      if (msg.startsWith('Playing ') || msg.startsWith('Added ')) setStatus('add-status', '');
+    }
+  }
+
+  function renderNow() {
+    const head = S.queue[0];
+    const playing = Boolean(head && S.state && S.state.playing);
+    $('now-label').textContent = head ? (playing ? 'Playing' : 'Paused') : 'Nothing queued';
+    $('now-title').textContent = head ? (head.title || 'Untitled video') : 'Add a video to the queue to start.';
+    $('now-by').textContent = head ? `Added by ${memberName(head.addedBy)}` : '';
+  }
+
+  function renderMembers() {
+    const list = $('members');
+    list.replaceChildren();
+    for (const m of S.members) {
+      const li = el('li');
+      li.append(el('span', '', m.name));
+      if (m.isHost) li.append(el('span', 'badge', 'Host'));
+      if (m.isYou) li.append(el('span', 'badge', 'You'));
+      if (!m.online) li.append(el('span', 'badge', 'Offline'));
+      if (S.isHost && !m.isHost && !m.isYou) {
+        const button = el('button', 'btn btn-quiet', 'Remove');
+        button.type = 'button';
+        button.dataset.kick = m.memberId;
+        button.setAttribute('aria-label', `Remove ${m.name}`);
+        li.append(button);
+      }
+      list.append(li);
+    }
+    $('people-count').textContent = String(S.members.length);
+    $('people-note').textContent = S.isHost
+      ? 'You are the host. You can remove people and change room settings.'
+      : 'The host can remove people and change room settings.';
+  }
+
+  function renderControls() {
+    const can = canControl();
+    const hasQueue = S.queue.length > 0;
+    const playing = Boolean(S.state && S.state.playing);
+    const loaded = Boolean(S.state && S.state.videoId);
+    const live = can && hasQueue;
+    $('play-btn').disabled = !live || playing;
+    $('pause-btn').disabled = !live || !playing;
+    $('skip-btn').disabled = !live;
+    $('resync-btn').disabled = !loaded;
+    const voteBtn = $('vote-skip-btn');
+    if (voteBtn) {
+      const showVote = !can && hasQueue;
+      voteBtn.hidden = !showVote;
+      if (showVote) {
+        $('vote-skip-label').textContent = `Vote skip (${S.skipVotes.count}/${S.skipVotes.needed})`;
+      }
+    }
+    let note = '';
+    if (!hasQueue) {
+      note = 'Add a video to the queue to start listening.';
+    } else if (!can) {
+      note = 'Host-only playback is on. Vote to skip or press Resync anytime.';
+    }
+    $('control-note').textContent = note;
+  }
+
+  function renderChat() {
+    const log = $('chat-log');
+    log.replaceChildren();
+    if (!S.chat.length) {
+      log.append(el('p', 'chat-empty', 'No messages yet. Say hello.'));
+      return;
+    }
+    for (const msg of S.chat) log.append(chatLine(msg));
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function appendChat(msg) {
+    const log = $('chat-log');
+    const empty = log.querySelector('.chat-empty');
+    if (empty) empty.remove();
+    log.append(chatLine(msg));
+    while (log.children.length > CHAT_DOM_LIMIT) log.firstElementChild.remove();
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function chatLine(msg) {
+    const row = el('div', 'msg');
+    row.append(el('span', 'msg-name', msg.name || 'Guest'));
+    const date = validTime(msg.at);
+    if (date) {
+      const time = el('time', '', formatClock(msg.at));
+      time.dateTime = date.toISOString();
+      row.append(time);
+    }
+    row.append(el('span', 'msg-text', msg.text || ''));
+    return row;
+  }
+
+  function renderSearchAvailability() {
+    $('search-btn').disabled = !S.searchEnabled;
+    $('search-hint').textContent = S.searchEnabled
+      ? ''
+      : 'Search is off on this server. Paste a link or video ID instead.';
+  }
+
+  function syncSettingsInputs() {
+    $('set-host-only').checked = S.hostOnlyControl;
+    $('set-locked').checked = S.locked;
+  }
+
+  function renderInvite() {
+    const link = S.inviteToken
+      ? `${window.location.origin}/?join=${encodeURIComponent(S.inviteToken)}`
+      : '';
+    $('invite-link').value = link;
+    $('copy-btn').disabled = !link;
+    const expires = validTime(S.inviteExpiresAt);
+    $('invite-expiry').textContent = link && expires
+      ? `This link expires ${expires.toLocaleString()}.`
+      : '';
+    if (!S.inviteToken) setStatus('invite-status', NO_TOKEN_NOTICE);
+  }
+
+  // ---------- Player ----------
+
+  function onYouTubeReady() {
+    S.apiReady = true;
+    ensurePlayer();
+  }
+
+  function ensurePlayer() {
+    if (S.player || !S.apiReady || !S.roomId) return;
+    if (!window.YT || !window.YT.Player) return;
+    S.player = new window.YT.Player('player', {
+      width: '100%',
+      height: '100%',
+      playerVars: {
+        origin: window.location.origin,
+        playsinline: 1,
+        rel: 0,
+      },
+      events: {
+        onReady: onPlayerReady,
+        onStateChange: onPlayerStateChange,
+        onError: onPlayerError,
+      },
+    });
+  }
+
+  function playerState() {
+    if (!S.player || !S.playerReady || typeof S.player.getPlayerState !== 'function') return -1;
+    return S.player.getPlayerState();
+  }
+
+  function playerTime() {
+    if (!S.player || !S.playerReady || typeof S.player.getCurrentTime !== 'function') return 0;
+    const t = S.player.getCurrentTime();
+    return Number.isFinite(t) ? t : 0;
+  }
+
+  // Where the room is right now, in seconds. Adds elapsed time only while playing.
+  function expectedPosition() {
+    const st = S.state;
+    if (!st) return 0;
+    if (!st.playing) return st.position;
+    const elapsed = (Date.now() + S.serverOffset - st.updatedAt) / 1000;
+    return Math.max(0, st.position + (Number.isFinite(elapsed) ? elapsed : 0));
+  }
+
+  function onPlayerReady() {
+    S.playerReady = true;
+    syncPlayer(S.listening);
+  }
+
+  function onPlayerStateChange(event) {
+    const state = event.data;
+    if (state === PLAYER_STATE.PLAYING) hideGate();
+    if (state === PLAYER_STATE.ENDED) maybeReportEnded();
+    updateSync();
+    if (state !== PLAYER_STATE.PLAYING) scheduleGateCheck();
+  }
+
+  function onPlayerError(event) {
+    const code = event && event.data !== undefined ? event.data : -1;
+    S.playerError = code;
+    $('player-msg').textContent = playerErrorText(code);
+    updateSync();
+  }
+
+  function playerErrorText(code) {
+    const base = PLAYER_ERRORS[code] || 'This video could not play.';
+    const next = canControl() ? 'Skip it or add another video.' : 'Ask the host to skip it.';
+    return `${base} ${next}`;
+  }
+
+  function resetPlayer() {
+    if (S.player && S.playerReady && typeof S.player.stopVideo === 'function') {
+      try {
+        S.player.stopVideo();
+      } catch (err) {
+        /* player may already be gone */
+      }
+    }
+    S.currentVideoId = null;
+    S.playerError = null;
+    S.endedFor = null;
+    $('player-msg').textContent = '';
+    updateEmptyState();
+  }
+
+  function updateAmbient(videoId) {
+    const bg = $('ambient-bg');
+    const img = $('ambient-img');
+    if (!bg || !img) return;
+    if (!S.roomId || !videoId || !VIDEO_ID_RE.test(videoId)) {
+      bg.classList.remove('is-active');
+      img.removeAttribute('src');
+      return;
+    }
+    const targetSrc = `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg`;
+    if (img.getAttribute('src') !== targetSrc) {
+      img.src = targetSrc;
+    }
+    bg.classList.add('is-active');
+  }
+
+  function updateEmptyState() {
+    $('player-empty').hidden = Boolean(S.currentVideoId);
+    updateAmbient(S.currentVideoId);
+  }
+
+  // Loads or corrects the local player to match the room.
+  // allowPlay is false until the user has pressed a button, so browsers do not block playback.
+  function syncPlayer(allowPlay) {
+    updateEmptyState();
+    if (!S.playerReady) {
+      updateSync();
+      return;
+    }
+    const st = S.state;
+    if (!st || !st.videoId) {
+      if (S.currentVideoId) {
+        S.player.stopVideo();
+        S.currentVideoId = null;
+      }
+      hideGate();
+      updateEmptyState();
+      updateSync();
+      return;
+    }
+    const freshStart = Date.now() < S.freshStartUntil;
+    if (S.currentVideoId !== st.videoId) {
+      S.currentVideoId = st.videoId;
+      S.playerError = null;
+      $('player-msg').textContent = '';
+      const start = freshStart || st.position < 2 ? 0 : expectedPosition();
+      if (st.playing && allowPlay) {
+        S.player.loadVideoById({ videoId: st.videoId, startSeconds: start });
+      } else {
+        S.player.cueVideoById({ videoId: st.videoId, startSeconds: start });
+      }
+    } else {
+      const want = freshStart ? 0 : expectedPosition();
+      const ps = playerState();
+      if (st.playing && allowPlay && ps !== PLAYER_STATE.PLAYING && ps !== PLAYER_STATE.BUFFERING) {
+        S.player.playVideo();
+      }
+      if (!st.playing && ps === PLAYER_STATE.PLAYING && !freshStart) {
+        S.player.pauseVideo();
+      }
+      if (!freshStart && Math.abs(playerTime() - want) > SEEK_OK) {
+        S.player.seekTo(want, true);
+      }
+    }
+    updateEmptyState();
+    updateSync();
+    scheduleGateCheck();
+  }
+
+  function hideGate() {
+    $('gate').hidden = true;
+  }
+
+  // If the room is playing but this player is not, show the Start button.
+  function scheduleGateCheck() {
+    clearTimeout(S.gateTimer);
+    S.gateTimer = setTimeout(() => {
+      const ps = playerState();
+      const show = Boolean(
+        S.state && S.state.playing && S.currentVideoId && !S.playerError &&
+        ps !== PLAYER_STATE.PLAYING && ps !== PLAYER_STATE.BUFFERING
+      );
+      $('gate').hidden = !show;
+    }, GATE_DELAY_MS);
+  }
+
+  function rememberVideo(videoId) {
+    if (!videoId) return;
+    if (!S.recentIds.includes(videoId)) S.recentIds.push(videoId);
+    if (S.recentIds.length > 20) S.recentIds.shift();
+  }
+
+  function buildRelatedQuery(title) {
+    return String(title || '')
+      .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
+      .replace(/\b(official|music|video|audio|lyric|lyrics|hd|4k|full|song|mv)\b/gi, ' ')
+      .split(/[|\-–—]/)[0]
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 60);
+  }
+
+  async function fetchSearchCached(query) {
+    const key = query.toLowerCase();
+    if (S.searchCache.has(key)) return S.searchCache.get(key);
+    const res = await api(`/api/search?q=${encodeURIComponent(query)}`);
+    const list = Array.isArray(res) ? res : [];
+    S.searchCache.set(key, list);
+    return list;
+  }
+
+  async function queueRelatedTrack(head) {
+    if (!head || !canControl() || !S.searchEnabled || !S.autoplayEnabled || S.autoQueuedFor === head.id) return;
+    S.autoQueuedFor = head.id;
+    rememberVideo(head.videoId);
+    const query = buildRelatedQuery(head.title);
+    if (query.length < 2) return;
+    setStatus('add-status', 'Finding a related track…');
+    try {
+      let list = await fetchSearchCached(query);
+      let candidates = list.filter((r) => r && VIDEO_ID_RE.test(r.videoId) && !S.recentIds.includes(r.videoId));
+      if (!candidates.length) {
+        const fallback = `${query} songs`;
+        list = await fetchSearchCached(fallback);
+        candidates = list.filter((r) => r && VIDEO_ID_RE.test(r.videoId) && !S.recentIds.includes(r.videoId));
+      }
+      if (!candidates.length) {
+        setStatus('add-status', 'No related tracks found. Search to play next.');
+        return;
+      }
+      const pool = candidates.slice(0, 6);
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      rememberVideo(pick.videoId);
+      S.listening = true;
+      S.freshStartUntil = Date.now() + 3000;
+      if (S.playerReady) {
+        S.currentVideoId = pick.videoId;
+        S.playerError = null;
+        $('player-msg').textContent = '';
+        S.player.loadVideoById({ videoId: pick.videoId, startSeconds: 0 });
+        updateEmptyState();
+      }
+      await emit('queue:add', { input: pick.videoId });
+      await sendControl('play', { position: 0 });
+      setStatus('add-status', `Autoplay: “${pick.title || 'Next track'}”.`);
+    } catch (err) {
+      setStatus('add-status', '');
+    }
+  }
+
+  function maybeReportEnded() {
+    const head = S.queue[0];
+    if (!head || !canControl() || S.endedFor === head.id) return;
+    S.endedFor = head.id;
+    rememberVideo(head.videoId);
+    const isLast = S.queue.length <= 1;
+    sendControl('ended', { videoId: head.videoId, position: 0 });
+    if (isLast) queueRelatedTrack(head);
+  }
+
+  async function sendControl(action, extra) {
+    const payload = Object.assign({ action, position: expectedPosition() }, extra || {});
+    try {
+      await emit('control', payload);
+    } catch (err) {
+      $('player-msg').textContent = errorText(err);
+    }
+  }
+
+  function onGate() {
+    S.listening = true;
+    hideGate();
+    syncPlayer(true);
+  }
+
+  function onPlay(event) {
+    if (event) event.preventDefault();
+    S.listening = true;
+    hideGate();
+    if (canControl()) sendControl('play');
+  }
+
+  function onPause(event) {
+    if (event) event.preventDefault();
+    if (canControl()) sendControl('pause');
+  }
+
+  function onSkip(event) {
+    if (event) event.preventDefault();
+    if (!canControl()) return;
+    const head = S.queue[0];
+    const isLast = S.queue.length <= 1;
+    sendControl('skip', { position: 0 });
+    if (isLast && head) queueRelatedTrack(head);
+  }
+
+  function onResync() {
+    S.listening = true;
+    if (!S.state || !S.state.videoId) return;
+    hideGate();
+    syncPlayer(true);
+    if (S.playerReady) showSyncNote('Matched to the room’s position.');
+  }
+
+  function showSyncNote(text) {
+    S.syncNote = text;
+    clearTimeout(S.syncNoteTimer);
+    S.syncNoteTimer = setTimeout(() => {
+      S.syncNote = '';
+      updateSync();
+    }, SYNC_NOTE_MS);
+    updateSync();
+  }
+
+  function syncLabel() {
+    if (S.syncNote) return S.syncNote;
+    if (S.playerFailed) return 'The player couldn’t load. Reload the page to try again.';
+    if (!S.state || !S.state.videoId) return 'Nothing to sync yet.';
+    if (!S.playerReady) return 'Loading the player…';
+    if (S.playerError !== null) return 'This video can’t play in your player.';
+    const ps = playerState();
+    if (ps === PLAYER_STATE.BUFFERING) return 'Buffering. Your player will catch up.';
+    if (S.state.playing) {
+      if (ps !== PLAYER_STATE.PLAYING) {
+        return 'Waiting for your player to start. If it stays here, press Start.';
+      }
+      const diff = playerTime() - expectedPosition();
+      if (Math.abs(diff) <= DRIFT_OK) return 'In sync with the room.';
+      return diff > 0
+        ? 'Ahead of the room. Press Resync to match it.'
+        : 'Behind the room. Press Resync to match it.';
+    }
+    if (ps === PLAYER_STATE.PLAYING) {
+      return 'Playing here, but the room is paused. Press Resync to match it.';
+    }
+    return 'Ready at the room’s position. Press Resync if it doesn’t match.';
+  }
+
+  function updateProgress() {
+    const elapsedEl = $('time-elapsed');
+    const totalEl = $('time-total');
+    const fillEl = $('progress-fill');
+    const trackEl = $('progress-track');
+    if (!elapsedEl || !totalEl || !fillEl || !trackEl) return;
+    if (!S.roomId || !S.currentVideoId || !S.playerReady) {
+      elapsedEl.textContent = '0:00';
+      totalEl.textContent = '0:00';
+      fillEl.style.width = '0%';
+      trackEl.setAttribute('aria-valuenow', '0');
+      return;
+    }
+    const cur = playerTime();
+    const dur = typeof S.player.getDuration === 'function' ? S.player.getDuration() : 0;
+    const safeDur = Number.isFinite(dur) && dur > 0 ? dur : 0;
+    const pct = safeDur > 0 ? Math.min(100, Math.max(0, (cur / safeDur) * 100)) : 0;
+    elapsedEl.textContent = formatTime(cur);
+    totalEl.textContent = safeDur > 0 ? formatTime(safeDur) : '--:--';
+    fillEl.style.width = `${pct.toFixed(2)}%`;
+    trackEl.setAttribute('aria-valuenow', String(Math.round(pct)));
+  }
+
+  function spawnReaction(emoji) {
+    const burst = $('reaction-burst');
+    if (!burst) return;
+    const span = el('span', 'float-emoji', emoji);
+    burst.append(span);
+    setTimeout(() => span.remove(), 1400);
+  }
+
+  function updateSync() {
+    $('sync').textContent = S.roomId ? syncLabel() : '';
+    updateProgress();
+  }
+
+  // ---------- Queue and search ----------
+
+  async function addToQueue(input, button) {
+    setStatus('add-error', '');
+    setStatus('add-status', '');
+    if (!input) {
+      setStatus('add-error', 'Paste a YouTube link or video ID first.');
+      return;
+    }
+    setBusy(button, true);
+    const wasEmpty = S.queue.length === 0;
+    if (wasEmpty) {
+      S.listening = true;
+      S.freshStartUntil = Date.now() + 3000;
+      hideGate();
+    }
+    try {
+      const ack = await emit('queue:add', { input });
+      $('add-input').value = '';
+      if (wasEmpty && canControl()) {
+        if (S.playerReady && ack.item && ack.item.videoId) {
+          S.currentVideoId = ack.item.videoId;
+          S.playerError = null;
+          $('player-msg').textContent = '';
+          S.player.loadVideoById({ videoId: ack.item.videoId, startSeconds: 0 });
+        }
+        await sendControl('play', { position: 0 });
+        setStatus('add-status', `Playing “${ack.item.title}”.`);
+      } else {
+        setStatus('add-status', `Added “${ack.item.title}” to the queue.`);
+      }
+    } catch (err) {
+      setStatus('add-error', errorText(err));
+    } finally {
+      setBusy(button, false);
+    }
+  }
+
+  async function onAddSubmit(event) {
+    event.preventDefault();
+    const val = $('add-input').value.trim();
+    if (!val) {
+      setStatus('add-error', 'Paste a YouTube link or type a search query first.');
+      return;
+    }
+    const looksLikeLinkOrId = SEARCH_LINK_RE.test(val) || VIDEO_ID_RE.test(val);
+    if (looksLikeLinkOrId || !S.searchEnabled) {
+      await addToQueue(val, $('add-btn'));
+    } else {
+      await onSearch(event);
+    }
+  }
+
+  async function runSearch(q, isLive) {
+    const button = $('search-btn');
+    const key = q.toLowerCase();
+    if (S.searchCache.has(key)) {
+      setStatus('add-error', '');
+      renderResults(S.searchCache.get(key));
+      return;
+    }
+    const seq = ++S.searchSeq;
+    if (!isLive) setBusy(button, true);
+    try {
+      const results = await api(`/api/search?q=${encodeURIComponent(q)}`);
+      if (seq !== S.searchSeq) return;
+      const list = Array.isArray(results) ? results : [];
+      S.searchCache.set(key, list);
+      if (S.searchCache.size > 40) {
+        const firstKey = S.searchCache.keys().next().value;
+        S.searchCache.delete(firstKey);
+      }
+      renderResults(list);
+    } catch (err) {
+      if (seq !== S.searchSeq) return;
+      if (!isLive) setStatus('add-error', errorText(err));
+    } finally {
+      if (!isLive) setBusy(button, false);
+    }
+  }
+
+  async function onSearch(event) {
+    if (event) event.preventDefault();
+    clearTimeout(S.liveSearchTimer);
+    const q = $('add-input').value.trim();
+    setStatus('add-error', '');
+    setStatus('add-status', '');
+    if (q.length < 2) {
+      setStatus('add-error', 'Type at least two characters to search.');
+      return;
+    }
+    if (q.length > SEARCH_MAX) {
+      setStatus('add-error', 'That search is too long.');
+      return;
+    }
+    if (SEARCH_LINK_RE.test(q)) {
+      setStatus('add-error', 'That looks like a link. Use “Add to queue” instead.');
+      return;
+    }
+    await runSearch(q, false);
+  }
+
+  function onAddInput() {
+    clearTimeout(S.liveSearchTimer);
+    if (!S.searchEnabled) return;
+    const q = $('add-input').value.trim();
+    if (q.length < LIVE_SEARCH_MIN || q.length > SEARCH_MAX || SEARCH_LINK_RE.test(q) || VIDEO_ID_RE.test(q)) {
+      if (!q) $('results').hidden = true;
+      return;
+    }
+    setStatus('add-error', '');
+    S.liveSearchTimer = setTimeout(() => {
+      const current = $('add-input').value.trim();
+      if (current === q) runSearch(current, true);
+    }, LIVE_SEARCH_DEBOUNCE_MS);
+  }
+
+  function renderResults(results) {
+    const list = $('results-list');
+    list.replaceChildren();
+    const items = results
+      .filter((r) => r && typeof r.videoId === 'string' && VIDEO_ID_RE.test(r.videoId))
+      .slice()
+      .sort((a, b) => (Number(b.viewCount) || 0) - (Number(a.viewCount) || 0));
+    for (const r of items) {
+      const title = typeof r.title === 'string' && r.title ? r.title : 'Untitled video';
+      const li = el('li', 'result');
+      li.append(makeThumb(r.videoId, title));
+      const text = el('div', 'result-text');
+      const views = formatViews(r.viewCount);
+      const sub = [r.channel || '', views].filter(Boolean).join(' · ');
+      text.append(el('span', 'title', title), el('span', 'channel', sub));
+      const actions = el('div', 'result-actions');
+      const playBtn = el('button', 'btn btn-primary btn-sm', 'Play');
+      playBtn.type = 'button';
+      playBtn.dataset.videoId = r.videoId;
+      playBtn.dataset.title = title;
+      playBtn.dataset.action = 'play';
+      playBtn.setAttribute('aria-label', `Play “${title}” now`);
+      const nextBtn = el('button', 'btn btn-secondary btn-sm', 'Play next');
+      nextBtn.type = 'button';
+      nextBtn.dataset.videoId = r.videoId;
+      nextBtn.dataset.title = title;
+      nextBtn.dataset.action = 'next';
+      nextBtn.setAttribute('aria-label', `Play “${title}” next`);
+      const queueBtn = el('button', 'btn btn-secondary btn-sm', '+ Queue');
+      queueBtn.type = 'button';
+      queueBtn.dataset.videoId = r.videoId;
+      queueBtn.dataset.title = title;
+      queueBtn.dataset.action = 'queue';
+      queueBtn.setAttribute('aria-label', `Add “${title}” to queue`);
+      actions.append(playBtn, nextBtn, queueBtn);
+      li.append(text, actions);
+      list.append(li);
+    }
+    $('results-state').textContent = items.length
+      ? `${items.length} result${items.length === 1 ? '' : 's'}.`
+      : 'No results. Try different words.';
+    $('results').hidden = false;
+  }
+
+  async function onResultClick(event) {
+    const button = event.target.closest('[data-video-id]');
+    if (!button) return;
+    event.preventDefault();
+    setStatus('add-error', '');
+    setStatus('add-status', '');
+    setBusy(button, true);
+    const videoId = button.dataset.videoId;
+    const title = button.dataset.title;
+    const mode = button.dataset.action || 'play';
+    const wasEmpty = S.queue.length === 0;
+    const queueLenBefore = S.queue.length;
+    const shouldPlayNow = canControl() && (wasEmpty || mode === 'play');
+    if (shouldPlayNow) {
+      S.listening = true;
+      S.freshStartUntil = Date.now() + 3000;
+      hideGate();
+      if (S.playerReady) {
+        S.currentVideoId = videoId;
+        S.playerError = null;
+        $('player-msg').textContent = '';
+        S.player.loadVideoById({ videoId, startSeconds: 0 });
+        updateEmptyState();
+      }
+    }
+    try {
+      await emit('queue:add', { input: videoId, playNext: mode === 'next' });
+      $('results').hidden = true;
+      $('add-input').value = '';
+      if (shouldPlayNow) {
+        // Advance past any already-queued songs so the selected track starts immediately.
+        for (let i = 0; i < queueLenBefore; i++) {
+          await sendControl('skip', { position: 0 });
+        }
+        await sendControl('play', { position: 0 });
+        setStatus('add-status', `Playing “${title}”.`);
+      } else if (mode === 'next' && queueLenBefore > 0) {
+        setStatus('add-status', `Up next: “${title}”.`);
+      } else {
+        setStatus('add-status', `Added “${title}” to the queue.`);
+      }
+    } catch (err) {
+      setStatus('add-error', errorText(err));
+    } finally {
+      setBusy(button, false);
+    }
+  }
+
+  // ---------- Chat ----------
+
+  async function onChat(event) {
+    event.preventDefault();
+    const input = $('chat-input');
+    const text = input.value.trim();
+    setStatus('chat-error', '');
+    if (!text) {
+      setStatus('chat-error', 'Type a message first.');
+      return;
+    }
+    setBusy($('chat-btn'), true);
+    try {
+      await emit('chat', { text });
+      input.value = '';
+    } catch (err) {
+      setStatus('chat-error', errorText(err));
+    } finally {
+      setBusy($('chat-btn'), false);
+    }
+  }
+
+  // ---------- Tabs ----------
+
+  function selectTab(key, focus) {
+    for (const t of TABS) {
+      const on = t.key === key;
+      const tab = $(t.tab);
+      tab.setAttribute('aria-selected', String(on));
+      tab.tabIndex = on ? 0 : -1;
+      tab.classList.toggle('is-active', on);
+      $(t.panel).hidden = !on;
+      if (on && focus) tab.focus();
+    }
+  }
+
+  function wireTabs() {
+    TABS.forEach((t, index) => {
+      const tab = $(t.tab);
+      tab.addEventListener('click', () => selectTab(t.key, false));
+      tab.addEventListener('keydown', (event) => {
+        let next = null;
+        if (event.key === 'ArrowRight') next = (index + 1) % TABS.length;
+        else if (event.key === 'ArrowLeft') next = (index - 1 + TABS.length) % TABS.length;
+        else if (event.key === 'Home') next = 0;
+        else if (event.key === 'End') next = TABS.length - 1;
+        if (next === null) return;
+        event.preventDefault();
+        selectTab(TABS[next].key, true);
+      });
+    });
+  }
+
+  // ---------- Room actions ----------
+
+  async function onCreate(event) {
+    event.preventDefault();
+    showLobbyError('');
+    const name = getName();
+    if (!name) {
+      showLobbyError(MESSAGES.name_required);
+      $('name').focus();
+      return;
+    }
+    setBusy($('create-btn'), true);
+    try {
+      const ack = await emit('room:create', { name });
+      enterRoom(ack, ack.invite, { focus: true });
+      openInvite();
+    } catch (err) {
+      showLobbyError(errorText(err));
+    } finally {
+      setBusy($('create-btn'), false);
+    }
+  }
+
+  async function onJoin(event) {
+    event.preventDefault();
+    showLobbyError('');
+    const name = getName();
+    if (!name) {
+      showLobbyError(MESSAGES.name_required);
+      $('name').focus();
+      return;
+    }
+    const token = parseInvite($('invite').value);
+    if (!token) {
+      showLobbyError(MESSAGES.invite_invalid);
+      return;
+    }
+    setBusy($('join-btn'), true);
+    try {
+      const snap = await emit('room:join', { inviteToken: token, name });
+      enterRoom(snap, null, { focus: true });
+    } catch (err) {
+      showLobbyError(errorText(err));
+    } finally {
+      setBusy($('join-btn'), false);
+    }
+  }
+
+  async function onResume() {
+    const id = storedRoomId();
+    if (!id) {
+      renderResumeBox();
+      return;
+    }
+    showLobbyError('');
+    setBusy($('resume-btn'), true);
+    try {
+      const snap = await emit('room:resume', { roomId: id });
+      enterRoom(snap, null, { focus: true });
+    } catch (err) {
+      if (RESUME_CLEARS.includes(err.code)) clearStoredRoom();
+      showLobbyError(errorText(err));
+      renderResumeBox();
+    } finally {
+      setBusy($('resume-btn'), false);
+    }
+  }
+
+  async function onLeave() {
+    if (S.isHost && !window.confirm(LEAVE_HOST_CONFIRM)) return;
+    try {
+      await emit('room:leave');
+    } catch (err) {
+      /* leave on this device even if the server did not answer */
+    }
+    leaveRoom('');
+  }
+
+  function openInvite() {
+    if (!S.isHost) return;
+    renderInvite();
+    openDialog('invite-dialog');
+  }
+
+  async function onCopy(event) {
+    event.preventDefault();
+    const input = $('invite-link');
+    if (!input.value) return;
+    try {
+      await navigator.clipboard.writeText(input.value);
+      setStatus('invite-status', 'Link copied.');
+    } catch (err) {
+      input.focus();
+      input.select();
+      setStatus('invite-status', 'Copying did not work. The link is selected, so copy it manually.');
+    }
+  }
+
+  async function onRotate(event) {
+    event.preventDefault();
+    const button = $('rotate-btn');
+    setBusy(button, true);
+    try {
+      const ack = await emit('room:invite:rotate');
+      S.inviteToken = ack.invite.token;
+      S.inviteExpiresAt = ack.invite.expiresAt;
+      renderInvite();
+      setStatus('invite-status', 'New link created. The old link no longer works.');
+    } catch (err) {
+      setStatus('invite-status', errorText(err));
+    } finally {
+      setBusy(button, false);
+    }
+  }
+
+  function openSettings() {
+    if (!S.isHost) return;
+    syncSettingsInputs();
+    setStatus('settings-status', '');
+    openDialog('settings-dialog');
+  }
+
+  async function onSetting(key, input) {
+    input.disabled = true;
+    setStatus('settings-status', 'Saving…');
+    try {
+      await emit('room:settings', { [key]: input.checked });
+      setStatus('settings-status', 'Saved.');
+    } catch (err) {
+      input.checked = !input.checked;
+      setStatus('settings-status', errorText(err));
+    } finally {
+      input.disabled = false;
+    }
+  }
+
+  async function onKick(memberId) {
+    const member = S.members.find((m) => m.memberId === memberId);
+    if (!member || !window.confirm(KICK_CONFIRM)) return;
+    try {
+      await emit('room:kick', { memberId });
+      setStatus('people-status', `${member.name} was removed.`);
+    } catch (err) {
+      setStatus('people-status', errorText(err));
+    }
+  }
+
+  // ---------- Startup ----------
+
+  function wireEvents() {
+    for (const button of document.querySelectorAll('[data-start]')) {
+      button.addEventListener('click', () => {
+        showLobbyError('');
+        openLobby(button.dataset.start);
+      });
+    }
+    $('back-btn').addEventListener('click', () => {
+      showLobbyError('');
+      showView('landing');
+    });
+    $('resume-btn').addEventListener('click', onResume);
+    $('forget-btn').addEventListener('click', () => {
+      clearStoredRoom();
+      renderResumeBox();
+    });
+    $('create-form').addEventListener('submit', onCreate);
+    $('join-form').addEventListener('submit', onJoin);
+    $('leave-btn').addEventListener('click', onLeave);
+    $('invite-btn').addEventListener('click', openInvite);
+    $('settings-btn').addEventListener('click', openSettings);
+    $('copy-btn').addEventListener('click', onCopy);
+    $('rotate-btn').addEventListener('click', onRotate);
+    $('set-host-only').addEventListener('change', (event) => onSetting('hostOnlyControl', event.target));
+    $('set-locked').addEventListener('change', (event) => onSetting('locked', event.target));
+    $('gate-btn').addEventListener('click', onGate);
+    $('play-btn').addEventListener('click', onPlay);
+    $('pause-btn').addEventListener('click', onPause);
+    $('skip-btn').addEventListener('click', onSkip);
+    $('resync-btn').addEventListener('click', onResync);
+    const ambientImg = $('ambient-img');
+    if (ambientImg) {
+      ambientImg.addEventListener('error', () => {
+        const bg = $('ambient-bg');
+        if (bg) bg.classList.remove('is-active');
+      });
+    }
+    const voteSkipBtn = $('vote-skip-btn');
+    if (voteSkipBtn) {
+      voteSkipBtn.addEventListener('click', async () => {
+        setBusy(voteSkipBtn, true);
+        try {
+          const ack = await emit('skip:vote');
+          if (ack.skipped) {
+            setStatus('add-status', 'Skip vote passed.');
+          } else {
+            setStatus('add-status', `Voted to skip (${ack.count}/${ack.needed}).`);
+          }
+        } catch (err) {
+          setStatus('add-error', errorText(err));
+        } finally {
+          setBusy(voteSkipBtn, false);
+        }
+      });
+    }
+    wireTabs();
+    $('add-form').addEventListener('submit', onAddSubmit);
+    $('add-input').addEventListener('input', onAddInput);
+    $('search-btn').addEventListener('click', onSearch);
+    $('results-close').addEventListener('click', (event) => {
+      event.preventDefault();
+      $('results').hidden = true;
+    });
+    $('results-list').addEventListener('click', onResultClick);
+    $('queue').addEventListener('click', async (event) => {
+      const moveBtn = event.target.closest('[data-qmove]');
+      if (moveBtn) {
+        try {
+          await emit('queue:move', { itemId: moveBtn.dataset.qmove, direction: moveBtn.dataset.dir });
+        } catch (err) {
+          setStatus('add-error', errorText(err));
+        }
+        return;
+      }
+      const rmBtn = event.target.closest('[data-qrm]');
+      if (rmBtn) {
+        try {
+          await emit('queue:remove', { itemId: rmBtn.dataset.qrm });
+        } catch (err) {
+          setStatus('add-error', errorText(err));
+        }
+      }
+    });
+    $('chat-form').addEventListener('submit', onChat);
+    const apToggle = $('autoplay-toggle');
+    if (apToggle) {
+      apToggle.checked = S.autoplayEnabled;
+      apToggle.addEventListener('change', () => {
+        S.autoplayEnabled = apToggle.checked;
+        setStatus('add-status', S.autoplayEnabled ? 'Autoplay radio turned on.' : 'Autoplay radio turned off.');
+      });
+    }
+    const progressTrack = $('progress-track');
+    if (progressTrack) {
+      progressTrack.addEventListener('click', (event) => {
+        if (!canControl() || !S.playerReady || !S.currentVideoId) return;
+        const dur = typeof S.player.getDuration === 'function' ? S.player.getDuration() : 0;
+        if (!Number.isFinite(dur) || dur <= 0) return;
+        const rect = progressTrack.getBoundingClientRect();
+        const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+        const target = ratio * dur;
+        S.player.seekTo(target, true);
+        sendControl(S.state && S.state.playing ? 'play' : 'pause', { position: target });
+        updateProgress();
+      });
+    }
+    for (const btn of document.querySelectorAll('[data-react]')) {
+      btn.addEventListener('click', () => {
+        const emoji = btn.dataset.react;
+        if (!S.roomId || !emoji) return;
+        spawnReaction(emoji);
+        emit('chat', { text: emoji }).catch(() => {});
+      });
+    }
+    document.addEventListener('keydown', (event) => {
+      if (!S.roomId) return;
+      const tag = (event.target && event.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || event.target.isContentEditable) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key === '/') {
+        event.preventDefault();
+        selectTab('queue', false);
+        $('add-input').focus();
+      } else if (event.key === ' ') {
+        if (!canControl() || !S.queue.length) return;
+        event.preventDefault();
+        if (S.state && S.state.playing) onPause();
+        else onPlay();
+      } else if (event.key.toLowerCase() === 'n') {
+        if (!canControl() || !S.queue.length) return;
+        event.preventDefault();
+        onSkip();
+      }
+    });
+    $('members').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-kick]');
+      if (button) onKick(button.dataset.kick);
+    });
+  }
+
+  function start() {
+    wireEvents();
+    selectTab('queue', false);
+    setConnection('connecting');
+    renderSearchAvailability();
+    const joining = readJoinLink();
+
+    window.onYouTubeIframeAPIReady = onYouTubeReady;
+    setTimeout(() => {
+      if (!S.apiReady) {
+        S.playerFailed = true;
+        updateSync();
+      }
+    }, YT_TIMEOUT_MS);
+    setInterval(updateSync, 1000);
+    setInterval(updateProgress, 500);
+
+    renderResumeBox();
+    showView(joining ? 'lobby' : 'landing');
+    if (joining) $('invite').focus();
+
+    ensureSession().catch((err) => {
+      setConnection('disconnected');
+      showView('lobby');
+      showLobbyError(errorText(err));
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else {
+    start();
+  }
+})();

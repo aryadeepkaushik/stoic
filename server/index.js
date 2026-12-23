@@ -1,0 +1,620 @@
+'use strict';
+
+const http = require('node:http');
+const path = require('node:path');
+const express = require('express');
+const helmet = require('helmet');
+const { Server } = require('socket.io');
+
+const { createLimiter } = require('./limits');
+const { createSessionStore, COOKIE } = require('./sessions');
+const { createRoomStore, RoomError, DEFAULT_LIMITS } = require('./rooms');
+const { createYouTubeService, YouTubeError } = require('./youtube');
+
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
+const HOUR = 60 * MINUTE;
+const SWEEP_MS = MINUTE;
+const WEEK_SECONDS = 604800;
+const MAX_SOCKETS_PER_IP = 50;
+const MAX_SOCKET_PAYLOAD = 10000;
+const MAX_QUERY_LENGTH = 200;
+const PUBLIC_DIR = path.join(__dirname, '..', 'public');
+const DEFAULT_ORIGIN = 'http://localhost:3000';
+const PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(), payment=(), usb=()';
+
+const CSP_DIRECTIVES = {
+  defaultSrc: ["'self'"],
+  scriptSrc: ["'self'", 'https://www.youtube.com'],
+  styleSrc: ["'self'"],
+  imgSrc: ["'self'", 'data:', 'https://i.ytimg.com'],
+  connectSrc: ["'self'"],
+  frameSrc: ['https://www.youtube.com'],
+  objectSrc: ["'none'"],
+  baseUri: ["'none'"],
+  formAction: ["'self'"],
+  frameAncestors: ["'none'"],
+};
+
+// Maps YouTube service error codes to the codes the browser understands.
+const YT_CODES = {
+  invalid_id: 'invalid_link',
+  not_found: 'video_not_found',
+  not_embeddable: 'not_embeddable',
+  upstream: 'lookup_failed',
+  disabled: 'search_disabled',
+  query: 'bad_input',
+};
+
+// Errors raised by this file itself (rate limits, bad input, session problems).
+class ClientError extends Error {
+  constructor(code) {
+    super(code);
+    this.name = 'ClientError';
+    this.code = code;
+  }
+}
+
+// Logs the error name and location only. Never logs messages, links, or tokens.
+function logError(where, err) {
+  const name = err && typeof err.name === 'string' ? err.name : 'UnknownError';
+  console.error(`[stoic] ${where}: ${name}`);
+}
+
+function errorCode(err) {
+  if (err instanceof ClientError || err instanceof RoomError) return err.code;
+  if (err instanceof YouTubeError && YT_CODES[err.code]) return YT_CODES[err.code];
+  return 'server_error';
+}
+
+function isCode(err, code) {
+  return Boolean(err) && err.code === code;
+}
+
+function asObject(value) {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+}
+
+function parseOrigins(value) {
+  return String(value || DEFAULT_ORIGIN)
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function clientIp(socket, trustProxy) {
+  const address = socket.handshake.address || 'unknown';
+  if (!trustProxy) return address;
+  const forwarded = socket.handshake.headers['x-forwarded-for'];
+  if (typeof forwarded !== 'string') return address;
+  const hops = forwarded.split(',').map((item) => item.trim()).filter(Boolean);
+  return hops.length > 0 ? hops[hops.length - 1] : address;
+}
+
+const roomChannel = (roomId) => `room:${roomId}`;
+const memberChannel = (memberId) => `member:${memberId}`;
+
+function memberOf(room, sid) {
+  for (const member of room.members.values()) {
+    if (member.sid === sid) return member;
+  }
+  return null;
+}
+
+// Tells a socket why it lost access. Disconnects it only when asked to.
+function notify(socket, reason, { disconnect }) {
+  socket.emit('kicked', { reason });
+  if (disconnect) socket.disconnect(true);
+}
+
+function clearRoomChannels(socket) {
+  const { roomId, memberId } = socket.data;
+  if (roomId) socket.leave(roomChannel(roomId));
+  if (memberId) socket.leave(memberChannel(memberId));
+  socket.data.roomId = null;
+  socket.data.memberId = null;
+}
+
+function currentRoomId(socket) {
+  if (!socket.data.roomId) throw new ClientError('not_member');
+  return socket.data.roomId;
+}
+
+function need(allowed) {
+  if (!allowed) throw new ClientError('rate_limited');
+}
+
+function createStoicServer({ env = process.env, youtube, roomStore, sessionStore } = {}) {
+  const trustHops = Number.parseInt(env.TRUST_PROXY || '0', 10) || 0;
+  const trustProxy = trustHops > 0;
+  const isProduction = env.NODE_ENV === 'production';
+  const allowedOrigins = parseOrigins(env.ALLOWED_ORIGINS);
+
+  const yt = youtube || createYouTubeService({ apiKey: env.YOUTUBE_API_KEY || '' });
+  const store = roomStore || createRoomStore({ limits: DEFAULT_LIMITS });
+  const sessions = sessionStore || createSessionStore({});
+  const limiter = createLimiter({});
+  const ipCounts = new Map();
+
+  const perSession = (socket, bucket, max, windowMs) =>
+    limiter.take(`${bucket}:s:${socket.data.sid}`, max, windowMs);
+  const perIp = (socket, bucket, max, windowMs) =>
+    limiter.take(`${bucket}:i:${socket.data.ip}`, max, windowMs);
+
+  function limitHttp(name, max, windowMs) {
+    return (req, res, next) => {
+      if (limiter.take(`${name}:${req.ip}`, max, windowMs)) return next();
+      return res.status(429).json({ error: 'rate_limited' });
+    };
+  }
+
+  function requireStoicHeader(req, res, next) {
+    if (req.get('X-Stoic') === '1') return next();
+    return res.status(403).json({ error: 'forbidden' });
+  }
+
+  function setCookie(res, value, maxAge) {
+    const parts = [
+      `${COOKIE}=${value}`,
+      'Path=/',
+      'HttpOnly',
+      'SameSite=Strict',
+      `Max-Age=${maxAge}`,
+    ];
+    if (isProduction) parts.push('Secure');
+    res.setHeader('Set-Cookie', parts.join('; '));
+  }
+
+  // ---------- Express ----------
+
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', trustProxy ? trustHops : false);
+
+  app.use(
+    helmet({
+      contentSecurityPolicy: { useDefaults: false, directives: CSP_DIRECTIVES },
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+      crossOriginEmbedderPolicy: false,
+    }),
+  );
+
+  app.use((req, res, next) => {
+    res.setHeader('Permissions-Policy', PERMISSIONS_POLICY);
+    next();
+  });
+
+  app.use(express.json({ limit: '1kb' }));
+  app.use(express.static(PUBLIC_DIR, { dotfiles: 'ignore' }));
+
+  app.post(
+    '/api/session',
+    limitHttp('session', 60, MINUTE),
+    requireStoicHeader,
+    (req, res) => {
+      let sid = sessions.fromCookieHeader(req.headers.cookie);
+      if (!sid || !sessions.isValid(sid)) {
+        sid = sessions.create();
+        if (!sid) {
+          res.status(503).json({ error: 'busy' });
+          return;
+        }
+      }
+      setCookie(res, sid, WEEK_SECONDS);
+      res.json({ ok: true, searchEnabled: yt.enabled });
+    },
+  );
+
+  app.post(
+    '/api/logout',
+    limitHttp('logout', 30, MINUTE),
+    requireStoicHeader,
+    (req, res) => {
+      const sid = sessions.fromCookieHeader(req.headers.cookie);
+      if (sid) {
+        disconnectSession(sid, 'session_ended');
+        sessions.destroy(sid);
+      }
+      setCookie(res, '', 0);
+      res.json({ ok: true });
+    },
+  );
+
+  app.get('/api/search', limitHttp('search', 20, MINUTE), async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+
+    const sid = sessions.fromCookieHeader(req.headers.cookie);
+    if (!sid || !sessions.isValid(sid)) {
+      res.status(401).json({ error: 'no_session' });
+      return;
+    }
+    if (!yt.enabled) {
+      res.status(503).json({ error: 'search_disabled' });
+      return;
+    }
+    const q = typeof req.query.q === 'string' ? req.query.q : '';
+    if (q.length > MAX_QUERY_LENGTH) {
+      res.status(400).json({ error: 'bad_query' });
+      return;
+    }
+
+    try {
+      const results = await yt.search(q);
+      res.json(results);
+    } catch (err) {
+      if (isCode(err, 'disabled')) {
+        res.status(503).json({ error: 'search_disabled' });
+      } else if (isCode(err, 'query')) {
+        res.status(400).json({ error: 'bad_query' });
+      } else {
+        logError('search', err);
+        res.status(502).json({ error: 'search_failed' });
+      }
+    }
+  });
+
+  app.use('/api', (req, res) => {
+    res.status(404).json({ error: 'not_found' });
+  });
+
+  app.use((req, res) => {
+    res.status(404).type('text/plain').send('Not found');
+  });
+
+  // Error handler: never returns stack traces or raw error messages.
+  app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    const status =
+      Number.isInteger(err.status) && err.status >= 400 && err.status < 600 ? err.status : 500;
+    if (status >= 500) {
+      logError('http', err);
+      return res.status(500).json({ error: 'server_error' });
+    }
+    return res.status(status).json({ error: 'bad_request' });
+  });
+
+  // ---------- Socket.IO ----------
+
+  const server = http.createServer(app);
+
+  const io = new Server(server, {
+    maxHttpBufferSize: MAX_SOCKET_PAYLOAD,
+    allowRequest: (req, callback) => {
+      // Browsers send Origin on WebSocket handshakes and on cross-site requests.
+      // A same-origin polling request may omit it, so a missing Origin is allowed.
+      // The session cookie is still required on every connection.
+      const origin = req.headers.origin;
+      callback(null, origin === undefined || allowedOrigins.includes(origin));
+    },
+  });
+
+  function disconnectSession(sid, reason) {
+    for (const socket of Array.from(io.sockets.sockets.values())) {
+      if (socket.data.sid === sid) notify(socket, reason, { disconnect: true });
+    }
+  }
+
+  // Marks a member offline only when no other open socket of that session is in the room.
+  function goOfflineIfLast(roomId, sid, exceptSocketId) {
+    for (const other of io.sockets.sockets.values()) {
+      if (other.id !== exceptSocketId && other.data.sid === sid && other.data.roomId === roomId) {
+        return;
+      }
+    }
+    try {
+      store.markOffline(roomId, sid);
+    } catch {
+      // The room may already be closed. Nothing else to update.
+    }
+  }
+
+  function attachSocket(socket, room, member) {
+    const previousRoomId = socket.data.roomId;
+    clearRoomChannels(socket);
+    if (previousRoomId && previousRoomId !== room.id) {
+      goOfflineIfLast(previousRoomId, socket.data.sid, socket.id);
+    }
+    socket.join(roomChannel(room.id));
+    socket.join(memberChannel(member.memberId));
+    socket.data.roomId = room.id;
+    socket.data.memberId = member.memberId;
+  }
+
+  // Every event: checks the session, runs the handler, and always acknowledges.
+  function handle(socket, event, fn) {
+    socket.on(event, async (payload, ack) => {
+      const reply = typeof ack === 'function' ? ack : () => {};
+      try {
+        if (!sessions.isValid(socket.data.sid)) {
+          notify(socket, 'session_expired', { disconnect: true });
+          throw new ClientError('session_expired');
+        }
+        const result = await fn(payload);
+        reply({ ok: true, ...(result || {}) });
+      } catch (err) {
+        const code = errorCode(err);
+        if (code === 'server_error') logError(event, err);
+        reply({ ok: false, error: code });
+      }
+    });
+  }
+
+  io.use((socket, next) => {
+    const sid = sessions.fromCookieHeader(socket.handshake.headers.cookie);
+    if (!sid || !sessions.isValid(sid)) return next(new Error('unauthorized'));
+
+    const ip = clientIp(socket, trustProxy);
+    const open = ipCounts.get(ip) || 0;
+    if (open >= MAX_SOCKETS_PER_IP) return next(new Error('too_many_connections'));
+    ipCounts.set(ip, open + 1);
+
+    socket.data.sid = sid;
+    socket.data.ip = ip;
+    socket.data.roomId = null;
+    socket.data.memberId = null;
+    return next();
+  });
+
+  // ---------- Store events ----------
+
+  store.events.on('change', (roomId) => {
+    const room = store.get(roomId);
+    if (!room) return;
+    io.to(roomChannel(roomId)).emit('state', store.publicState(room));
+    for (const member of room.members.values()) {
+      io.to(memberChannel(member.memberId)).emit(
+        'room:update',
+        store.roomUpdate(room, member.sid),
+      );
+    }
+  });
+
+  store.events.on('closed', ({ roomId, reason }) => {
+    for (const socket of Array.from(io.sockets.sockets.values())) {
+      if (socket.data.roomId === roomId) {
+        clearRoomChannels(socket);
+        notify(socket, reason, { disconnect: false });
+      }
+    }
+  });
+
+  // ---------- Socket events ----------
+
+  io.on('connection', (socket) => {
+    socket.on('disconnect', () => {
+      const ip = socket.data.ip;
+      const open = (ipCounts.get(ip) || 1) - 1;
+      if (open > 0) ipCounts.set(ip, open);
+      else ipCounts.delete(ip);
+
+      if (socket.data.roomId) {
+        goOfflineIfLast(socket.data.roomId, socket.data.sid, socket.id);
+      }
+      socket.data.roomId = null;
+      socket.data.memberId = null;
+    });
+
+    handle(socket, 'room:create', (payload) => {
+      need(perIp(socket, 'create', 10, HOUR));
+      const body = asObject(payload);
+      const sid = socket.data.sid;
+      const name = typeof body.name === 'string' ? body.name : '';
+
+      const { room, invite } = store.create({ sid, ip: socket.data.ip, name });
+      const member = memberOf(room, sid);
+      if (!member) throw new Error('member missing after create');
+      attachSocket(socket, room, member);
+
+      return { ...store.snapshot(room, sid), invite };
+    });
+
+    handle(socket, 'room:join', (payload) => {
+      need(perIp(socket, 'join', 30, MINUTE));
+      const body = asObject(payload);
+      const sid = socket.data.sid;
+      const inviteToken = typeof body.inviteToken === 'string' ? body.inviteToken : '';
+      const name = typeof body.name === 'string' ? body.name : '';
+
+      const room = store.join({ inviteToken, sid, name });
+      const member = memberOf(room, sid);
+      if (!member) throw new Error('member missing after join');
+      attachSocket(socket, room, member);
+
+      return store.snapshot(room, sid);
+    });
+
+    handle(socket, 'room:resume', (payload) => {
+      need(perSession(socket, 'resume', 30, MINUTE));
+      const body = asObject(payload);
+      const sid = socket.data.sid;
+      const roomId = typeof body.roomId === 'string' ? body.roomId : '';
+
+      if (!store.get(roomId)) throw new ClientError('not_found');
+      store.resume({ roomId, sid });
+      const { room, member } = store.requireMember(roomId, sid);
+      attachSocket(socket, room, member);
+
+      return store.snapshot(room, sid);
+    });
+
+    handle(socket, 'room:leave', () => {
+      need(perSession(socket, 'leave', 30, MINUTE));
+      const { roomId, sid } = socket.data;
+      if (!roomId) return {};
+
+      clearRoomChannels(socket);
+      try {
+        store.leave({ roomId, sid });
+      } catch (err) {
+        if (!isCode(err, 'not_member')) throw err;
+      }
+      return {};
+    });
+
+    handle(socket, 'room:settings', (payload) => {
+      need(perSession(socket, 'settings', 30, MINUTE));
+      const body = asObject(payload);
+      const roomId = currentRoomId(socket);
+      const sid = socket.data.sid;
+      const { room } = store.requireHost(roomId, sid);
+
+      for (const key of ['locked', 'hostOnlyControl']) {
+        if (body[key] !== undefined && typeof body[key] !== 'boolean') {
+          throw new ClientError('bad_input');
+        }
+      }
+
+      store.setSettings({
+        roomId,
+        sid,
+        locked: typeof body.locked === 'boolean' ? body.locked : room.locked,
+        hostOnlyControl:
+          typeof body.hostOnlyControl === 'boolean' ? body.hostOnlyControl : room.hostOnlyControl,
+      });
+      return {};
+    });
+
+    handle(socket, 'room:kick', (payload) => {
+      need(perSession(socket, 'kick', 30, MINUTE));
+      const body = asObject(payload);
+      const roomId = currentRoomId(socket);
+      const sid = socket.data.sid;
+      store.requireHost(roomId, sid);
+
+      const memberId = typeof body.memberId === 'string' ? body.memberId : '';
+      const { removedSid } = store.kick({ roomId, sid, memberId });
+
+      for (const other of Array.from(io.sockets.sockets.values())) {
+        if (other.data.sid === removedSid && other.data.roomId === roomId) {
+          clearRoomChannels(other);
+          notify(other, 'removed', { disconnect: false });
+        }
+      }
+      return {};
+    });
+
+    handle(socket, 'room:invite:rotate', () => {
+      need(perSession(socket, 'rotate', 10, HOUR));
+      const roomId = currentRoomId(socket);
+      const invite = store.rotateInvite({ roomId, sid: socket.data.sid });
+      return { invite };
+    });
+
+    handle(socket, 'queue:add', async (payload) => {
+      need(perSession(socket, 'queue', 10, 10 * SECOND));
+      need(perIp(socket, 'queue', 30, MINUTE));
+      const body = asObject(payload);
+      const roomId = currentRoomId(socket);
+      const sid = socket.data.sid;
+      store.requireMember(roomId, sid);
+
+      const input = typeof body.input === 'string' ? body.input : '';
+      const videoId = yt.parseVideoLink(input);
+      if (!videoId) throw new ClientError('invalid_link');
+
+      const info = await yt.lookup(videoId);
+
+      // Membership can change while the lookup is in flight.
+      store.requireMember(roomId, sid);
+      const item = store.addToQueue({
+        roomId,
+        sid,
+        videoId: info.videoId,
+        title: info.title,
+        playNext: body.playNext === true,
+      });
+      return { item };
+    });
+
+    handle(socket, 'queue:remove', (payload) => {
+      need(perSession(socket, 'queue_mod', 30, 10 * SECOND));
+      const body = asObject(payload);
+      const roomId = currentRoomId(socket);
+      const sid = socket.data.sid;
+      const itemId = typeof body.itemId === 'string' ? body.itemId : '';
+      return store.removeFromQueue({ roomId, sid, itemId });
+    });
+
+    handle(socket, 'queue:move', (payload) => {
+      need(perSession(socket, 'queue_mod', 30, 10 * SECOND));
+      const body = asObject(payload);
+      const roomId = currentRoomId(socket);
+      const sid = socket.data.sid;
+      const itemId = typeof body.itemId === 'string' ? body.itemId : '';
+      const direction = body.direction === 'up' ? 'up' : body.direction === 'down' ? 'down' : '';
+      return store.moveInQueue({ roomId, sid, itemId, direction });
+    });
+
+    handle(socket, 'skip:vote', () => {
+      need(perSession(socket, 'skip_vote', 10, 10 * SECOND));
+      const roomId = currentRoomId(socket);
+      const sid = socket.data.sid;
+      return store.voteSkip({ roomId, sid });
+    });
+
+    handle(socket, 'control', (payload) => {
+      need(perSession(socket, 'control', 20, 5 * SECOND));
+      const body = asObject(payload);
+      const roomId = currentRoomId(socket);
+      const sid = socket.data.sid;
+
+      if (body.action === 'ended') {
+        need(perSession(socket, 'ended', 10, 10 * SECOND));
+      }
+
+      store.control({
+        roomId,
+        sid,
+        action: body.action,
+        position: body.position,
+        videoId: body.videoId,
+      });
+      return {};
+    });
+
+    handle(socket, 'chat', (payload) => {
+      need(perSession(socket, 'chat', 5, 5 * SECOND));
+      const roomId = currentRoomId(socket);
+      const sid = socket.data.sid;
+      const text =
+        typeof payload === 'string'
+          ? payload
+          : typeof asObject(payload).text === 'string'
+            ? payload.text
+            : '';
+
+      const message = store.addChat({ roomId, sid, text });
+      io.to(roomChannel(roomId)).emit('chat', message);
+      return {};
+    });
+  });
+
+  // ---------- Housekeeping ----------
+
+  const sweepTimer = setInterval(() => {
+    sessions.sweep((sid) => disconnectSession(sid, 'session_expired'));
+    store.sweep();
+    limiter.sweep(HOUR);
+  }, SWEEP_MS);
+  sweepTimer.unref();
+
+  function close() {
+    clearInterval(sweepTimer);
+    return new Promise((resolve) => {
+      io.close(() => resolve());
+    });
+  }
+
+  return { server, io, store, sessions, close };
+}
+
+module.exports = { createStoicServer };
+
+// Start the server only when this file is run directly (npm start).
+if (require.main === module) {
+  const port = Number.parseInt(process.env.PORT || '3000', 10);
+  const { server } = createStoicServer();
+  server.listen(port, () => {
+    console.log(`[stoic] listening on http://localhost:${port}`);
+  });
+}

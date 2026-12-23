@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stoic · Listen together</title>
+  <meta name="description" content="Private, invite-only listening rooms using YouTube’s official embedded player.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/socket.io/socket.io.js" defer></script>
+  <script src="/app.js" defer></script>
+  <script src="https://www.youtube.com/iframe_api" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <!-- Icon sprite. Zero-size and hidden from assistive technology. -->
+  <svg width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="i-play" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M7 5l12 7-12 7z"/>
+        </g>
+      </symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 5v14M16 5v14"/>
+        </g>
+      </symbol>
+      <symbol id="i-skip" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 5l9 7-9 7z"/><path d="M19 5v14"/>
+        </g>
+      </symbol>
+      <symbol id="i-sync" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3"/><path d="M5 4v4h4M19 20v-4h-4"/>
+        </g>
+      </symbol>
+      <symbol id="i-link" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/>
+        </g>
+      </symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="9" y="9" width="11" height="11" rx="1"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>
+        </g>
+      </symbol>
+      <symbol id="i-close" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 6l12 12M18 6L6 18"/>
+        </g>
+      </symbol>
+      <symbol id="i-leave" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4M6 12h9"/>
+        </g>
+      </symbol>
+    </defs>
+  </svg>
+
+  <header class="site-head">
+    <div class="wrap site-head-inner">
+      <a class="brand" href="/">
+        <svg class="brand-mark" width="24" height="24" viewBox="0 0 28 28" aria-hidden="true" focusable="false">
+          <rect class="bar-outer" x="3" y="6" width="4" height="16"/>
+          <rect class="bar-center" x="12" y="2" width="4" height="24"/>
+          <rect class="bar-outer" x="21" y="6" width="4" height="16"/>
+        </svg>
+        <span>Stoic</span>
+      </a>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <noscript>
+      <div class="wrap">
+        <p>Stoic needs JavaScript to create rooms and run the YouTube player. Turn JavaScript on, then reload this page.</p>
+      </div>
+    </noscript>
+
+    <!-- Landing -->
+    <section id="view-landing" class="view" aria-labelledby="landing-title">
+      <div class="wrap hero">
+        <div class="hero-text">
+          <p class="eyebrow">Private rooms · Zero accounts</p>
+          <h1 id="landing-title">Same track. <span class="hero-accent">Same second.</span> Zero noise.</h1>
+          <p class="lede">Drop a YouTube link. Send the key. Everyone hits play in lockstep — live chat beside the player, no sign-ups, nothing kept when the night ends.</p>
+          <div class="actions">
+            <button class="btn btn-primary" type="button" data-start="create">Start a room</button>
+            <button class="btn btn-secondary" type="button" data-start="join">Join a room</button>
+          </div>
+        </div>
+
+        <div class="hero-viz" aria-hidden="true">
+          <div class="viz-bars">
+            <span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="wrap">
+        <ul class="figures">
+          <li>
+            <span class="figure-value">24H</span>
+            <span class="figure-label">Invite link lifetime</span>
+          </li>
+          <li>
+            <span class="figure-value">10</span>
+            <span class="figure-label">People in a room</span>
+          </li>
+          <li>
+            <span class="figure-value">0</span>
+            <span class="figure-label">Accounts needed</span>
+          </li>
+        </ul>
+      </div>
+
+      <section class="how" aria-labelledby="how-title">
+        <div class="wrap">
+          <h2 id="how-title">How it works</h2>
+          <ol class="steps">
+            <li>
+              <h3>Start a room</h3>
+              <p>Create a private room. You become its host.</p>
+            </li>
+            <li>
+              <h3>Share the invite</h3>
+              <p>Send the invite link to the people you want to listen with. Links last 24 hours, and the host can replace them at any time.</p>
+            </li>
+            <li>
+              <h3>Listen together</h3>
+              <p>Everyone plays the same video through their own YouTube player. Sync is approximate, so press Resync if the timing drifts.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="band" aria-labelledby="band-title">
+        <div class="wrap">
+          <h2 id="band-title">YouTube’s own player. Nothing hidden, nothing downloaded.</h2>
+          <p>Stoic does not download, store, cache, or re-host video or audio. Each listener’s browser loads YouTube’s official embedded player, and YouTube’s controls, branding, and any ads appear as YouTube provides them.</p>
+        </div>
+      </section>
+    </section>
+
+    <!-- Lobby -->
+    <section id="view-lobby" class="view" aria-labelledby="lobby-title" hidden>
+      <div class="wrap">
+        <button id="back-btn" class="btn btn-quiet" type="button">Back</button>
+        <h1 id="lobby-title">Start or join a room</h1>
+        <p id="lobby-error" class="form-error" role="alert" hidden></p>
+
+        <section id="resume-box" class="resume" aria-labelledby="resume-title" hidden>
+          <h2 id="resume-title">Return to your room</h2>
+          <p>This tab was in a room. Return to it, or forget it here.</p>
+          <div class="resume-actions">
+            <button id="resume-btn" class="btn btn-primary" type="button">Return to room</button>
+            <button id="forget-btn" class="btn btn-quiet" type="button">Forget this room</button>
+          </div>
+        </section>
+
+        <div class="field name-field">
+          <label for="name">Your display name (required)</label>
+          <input id="name" type="text" maxlength="40" required autocomplete="nickname" spellcheck="false" placeholder="Enter your name" aria-describedby="name-hint">
+          <p id="name-hint" class="hint">Required to start or join a room. Up to 40 characters.</p>
+        </div>
+
+        <div class="lobby-grid">
+          <form id="create-form" class="panel-card" novalidate>
+            <h2>Start a room</h2>
+            <p>You become the host. Send the invite link to the people you want to listen with.</p>
+            <button id="create-btn" class="btn btn-primary" type="submit">Start a room</button>
+          </form>
+
+          <form id="join-form" class="panel-card" novalidate>
+            <h2>Join a room</h2>
+            <label for="invite">Invite link or code</label>
+            <input id="invite" type="text" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="join-hint">
+            <p id="join-hint" class="hint">Paste the whole link, or just the code from it.</p>
+            <button id="join-btn" class="btn btn-primary" type="submit">Join room</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- Listening room -->
+    <section id="view-room" class="view" aria-labelledby="room-title" hidden>
+      <div id="ambient-bg" class="ambient-bg" aria-hidden="true">
+        <img id="ambient-img" alt="" decoding="async">
+      </div>
+      <div class="wrap room-wrap">
+        <header class="room-head">
+          <div class="room-head-text">
+            <h1 id="room-title">Listening room</h1>
+            <p id="room-sub" class="room-sub">Private and invite-only</p>
+          </div>
+          <div class="room-head-actions">
+            <span id="connection" class="chip" role="status" data-state="connecting">Connecting…</span>
+            <button id="invite-btn" class="btn btn-secondary" type="button" hidden>
+              <svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-link"/></svg>
+              <span>Invite</span>
+            </button>
+            <button id="settings-btn" class="btn btn-secondary" type="button" hidden>Settings</button>
+            <button id="leave-btn" class="btn btn-quiet" type="button">
+              <svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-leave"/></svg>
+              <span>Leave room</span>
+            </button>
+          </div>
+        </header>
+
+        <div class="room-grid">
+          <div class="stage">
+            <div id="player-frame" class="player-frame">
+              <div id="player"></div>
+              <div id="reaction-burst" class="reaction-burst" aria-hidden="true"></div>
+              <div id="player-empty" class="player-empty">
+                <svg class="empty-mark" width="32" height="32" viewBox="0 0 28 28" aria-hidden="true" focusable="false">
+                  <rect class="bar-outer" x="3" y="8" width="4" height="12"/>
+                  <rect class="bar-center" x="12" y="3" width="4" height="22"/>
+                  <rect class="bar-outer" x="21" y="8" width="4" height="12"/>
+                </svg>
+                <p class="player-empty-title">Queue is quiet</p>
+                <p class="player-empty-text">Drop a YouTube link or search on the right to start the room.</p>
+              </div>
+            </div>
+
+            <p id="player-msg" class="player-msg" role="status"></p>
+
+            <div id="gate" class="gate" hidden>
+              <p>The room is playing. Your browser needs one tap to start the video.</p>
+              <button id="gate-btn" class="btn btn-primary" type="button">Start listening</button>
+            </div>
+
+            <div id="progress-wrap" class="progress-wrap" aria-label="Track progress">
+              <span id="time-elapsed" class="time-code">0:00</span>
+              <div id="progress-track" class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div id="progress-fill" class="progress-fill"></div>
+              </div>
+              <span id="time-total" class="time-code">0:00</span>
+            </div>
+
+            <div class="now-row">
+              <div class="now">
+                <p id="now-label" class="now-label">Current video</p>
+                <p id="now-title" class="now-title">Nothing queued yet</p>
+                <p id="now-by" class="now-by"></p>
+              </div>
+              <div class="reactions" role="group" aria-label="Send reaction">
+                <button class="react-btn" type="button" data-react="🔥" aria-label="React with fire">🔥</button>
+                <button class="react-btn" type="button" data-react="❤️" aria-label="React with heart">❤️</button>
+                <button class="react-btn" type="button" data-react="👏" aria-label="React with applause">👏</button>
+                <button class="react-btn" type="button" data-react="💯" aria-label="React with 100">💯</button>
+              </div>
+            </div>
+
+            <p id="sync" class="sync" role="status">Nothing to sync yet.</p>
+
+            <div class="transport" role="group" aria-label="Room playback">
+              <button id="play-btn" class="btn btn-secondary" type="button" disabled>
+                <svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-play"/></svg>
+                <span>Play</span>
+              </button>
+              <button id="pause-btn" class="btn btn-secondary" type="button" disabled>
+                <svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-pause"/></svg>
+                <span>Pause</span>
+              </button>
+              <button id="skip-btn" class="btn btn-secondary" type="button" disabled>
+                <svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-skip"/></svg>
+                <span>Skip</span>
+              </button>
+              <button id="vote-skip-btn" class="btn btn-secondary" type="button" hidden>
+                <svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-skip"/></svg>
+                <span id="vote-skip-label">Vote skip (0/2)</span>
+              </button>
+              <button id="resync-btn" class="btn btn-secondary" type="button" disabled>
+                <svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-sync"/></svg>
+                <span>Resync</span>
+              </button>
+            </div>
+            <p id="control-note" class="control-note"></p>
+            <p class="shortcuts-hint" aria-hidden="true">Shortcuts: <kbd>Space</kbd> play/pause · <kbd>N</kbd> skip · <kbd>/</kbd> search</p>
+          </div>
+
+          <aside class="rail" aria-label="Queue, chat, and people">
+            <div class="tabs" role="tablist" aria-label="Room panels">
+              <button id="tab-queue" class="tab" type="button" role="tab" aria-selected="true" aria-controls="panel-queue" tabindex="0">
+                Queue <span id="queue-count" class="count">0</span>
+              </button>
+              <button id="tab-chat" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-chat" tabindex="-1">
+                Chat
+              </button>
+              <button id="tab-people" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-people" tabindex="-1">
+                People <span id="people-count" class="count">0</span>
+              </button>
+            </div>
+
+            <section id="panel-queue" class="panel" role="tabpanel" aria-labelledby="tab-queue">
+              <form id="add-form" class="add-form" novalidate>
+                <label for="add-input">Add a YouTube link or search</label>
+                <input id="add-input" type="text" maxlength="300" autocomplete="off" spellcheck="false" placeholder="Paste a link, video ID, or search…" aria-describedby="add-hint search-hint">
+                <p id="add-hint" class="hint">youtube.com, youtu.be, video ID, or keywords.</p>
+                <div class="add-actions">
+                  <button id="add-btn" class="btn btn-primary" type="submit">Add to queue</button>
+                  <button id="search-btn" class="btn btn-secondary" type="button" disabled>Search YouTube</button>
+                </div>
+                <p id="search-hint" class="hint">Checking whether search is available…</p>
+                <p id="add-error" class="form-error" role="alert" hidden></p>
+                <p id="add-status" class="form-status" role="status"></p>
+              </form>
+
+              <section id="results" class="results" aria-labelledby="results-heading" hidden>
+                <div class="results-head">
+                  <h2 id="results-heading">Search results</h2>
+                  <button id="results-close" class="btn btn-quiet" type="button">Close results</button>
+                </div>
+                <p id="results-state" class="hint" role="status"></p>
+                <ul id="results-list" class="results-list"></ul>
+              </section>
+
+              <div class="autoplay-row">
+                <label class="toggle" for="autoplay-toggle">
+                  <input id="autoplay-toggle" type="checkbox" checked>
+                  <span>Autoplay related songs</span>
+                </label>
+              </div>
+              <ol id="queue" class="queue" aria-label="Queue"></ol>
+              <p id="queue-empty" class="empty">The queue is empty. Add a video to start listening.</p>
+            </section>
+
+            <section id="panel-chat" class="panel" role="tabpanel" aria-labelledby="tab-chat" hidden>
+              <div id="chat-log" class="chat-log" role="log" aria-label="Room chat" tabindex="0"></div>
+              <form id="chat-form" class="chat-form" novalidate>
+                <label for="chat-input">Message</label>
+                <div class="chat-row">
+                  <input id="chat-input" type="text" maxlength="300" autocomplete="off" spellcheck="false" aria-describedby="chat-error">
+                  <button id="chat-btn" class="btn btn-primary" type="submit">Send</button>
+                </div>
+                <p id="chat-error" class="form-error" role="alert" hidden></p>
+              </form>
+            </section>
+
+            <section id="panel-people" class="panel" role="tabpanel" aria-labelledby="tab-people" hidden>
+              <p id="people-note" class="hint">Everyone in this room is listed here. Only the host can remove people.</p>
+              <ul id="members" class="members" aria-label="People in this room"></ul>
+              <p id="people-status" class="hint" role="status"></p>
+            </section>
+          </aside>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Invite dialog -->
+  <dialog id="invite-dialog" class="dialog" aria-labelledby="invite-title">
+    <form method="dialog" class="dialog-body">
+      <h2 id="invite-title">Invite link</h2>
+      <p>Anyone with this link can join until it expires or you create a new one.</p>
+      <label for="invite-link">Share this link</label>
+      <div class="copy-row">
+        <input id="invite-link" type="text" readonly spellcheck="false">
+        <button id="copy-btn" class="btn btn-secondary" type="button">
+          <svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg>
+          <span>Copy link</span>
+        </button>
+      </div>
+      <p id="invite-expiry" class="hint"></p>
+      <p id="invite-status" class="hint" role="status"></p>
+      <div class="dialog-actions">
+        <button id="rotate-btn" class="btn btn-secondary" type="button">Create new link</button>
+        <button class="btn btn-quiet" type="submit" value="close">Close</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Settings dialog -->
+  <dialog id="settings-dialog" class="dialog" aria-labelledby="settings-title">
+    <form method="dialog" class="dialog-body">
+      <h2 id="settings-title">Room settings</h2>
+      <p class="hint">Only the host can change these settings.</p>
+      <div class="check">
+        <input id="set-host-only" type="checkbox">
+        <label for="set-host-only">Only the host can play, pause, and skip</label>
+      </div>
+      <p class="hint">When this is off, any member can play, pause, and skip. Everyone can always press Resync.</p>
+      <div class="check">
+        <input id="set-locked" type="checkbox">
+        <label for="set-locked">Lock the room</label>
+      </div>
+      <p class="hint">Locked rooms refuse new people. People already in the room can rejoin.</p>
+      <p id="settings-status" class="hint" role="status"></p>
+      <div class="dialog-actions">
+        <button class="btn btn-quiet" type="submit" value="close">Close</button>
+      </div>
+    </form>
+  </dialog>
+
+  <footer class="site-foot">
+    <div class="wrap">
+      <p>Stoic plays YouTube videos only through YouTube’s official embedded player. Google and YouTube’s terms apply.</p>
+      <p class="foot-links">
+        <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">YouTube Terms of Service<span class="sr-only"> (opens in a new tab)</span></a>
+        <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy<span class="sr-only"> (opens in a new tab)</span></a>
+        <a href="/privacy.html">Stoic privacy notice</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>
