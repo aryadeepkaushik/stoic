@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <rect width="512" height="512" fill="#02071d" />
-  <rect x="206" y="170" width="20" height="84" fill="#e7f0f9" />
-  <rect x="246" y="150" width="20" height="124" fill="#6bcbf7" />
-  <rect x="286" y="170" width="20" height="84" fill="#e7f0f9" />
-  <text x="256" y="346" text-anchor="middle" fill="#e7f0f9" font-family="&#39;Mona Sans&#39;, ui-sans-serif, system-ui, sans-serif" font-size="60" font-weight="300" letter-spacing="10">STOIC</text>
-</svg>
