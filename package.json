@@ -5,7 +5,8 @@
   "description": "Private, invite-only listening rooms using the official YouTube embedded player.",
   "main": "server/index.js",
   "scripts": {
-    "start": "node --env-file=.env server/index.js",
+    "start": "node server/index.js",
+    "dev": "node --env-file=.env server/index.js",
     "test": "node --test",
     "audit": "npm audit --omit=dev"
   },
