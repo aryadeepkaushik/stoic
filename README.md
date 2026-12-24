@@ -1,103 +1,148 @@
 <div align="center">
-  <img src="./public/stoic-wordmark.png" alt="Stoic" width="220" />
-  <p><strong>Same track. Same second. Zero noise.</strong></p>
-  <p>Private, invite-only YouTube listening rooms with zero accounts and nothing left behind.</p>
-  <p>
-    <img src="https://img.shields.io/badge/Node.js-%3E%3D18-0b0d14?style=flat-square&logo=nodedotjs&logoColor=e7f0f9" alt="Node.js >= 18" />
-    <img src="https://img.shields.io/badge/Socket.IO-4.8-0b0d14?style=flat-square&logo=socketdotio&logoColor=e7f0f9" alt="Socket.IO" />
-    <img src="https://img.shields.io/badge/Express-4.21-0b0d14?style=flat-square&logo=express&logoColor=e7f0f9" alt="Express" />
-    <img src="https://img.shields.io/badge/PWA-Installable-0b0d14?style=flat-square" alt="PWA Installable" />
-  </p>
+ 
+<img src="./public/stoic-wordmark.png" alt="Stoic logo" width="180" />
+ 
+<h3>Same track. Same second. Zero noise.</h3>
+ 
+<p>Private, invite-only rooms where friends listen to YouTube together, in sync.<br />No accounts. No database.</p>
+ 
+<p>
+  <img src="https://img.shields.io/badge/Node.js-18%2B-02071d?style=flat-square&logo=node.js&logoColor=6bcbf7" alt="Node.js 18+" />
+  <img src="https://img.shields.io/badge/Express-4.21-02071d?style=flat-square&logo=express&logoColor=6bcbf7" alt="Express 4.21" />
+  <img src="https://img.shields.io/badge/Socket.IO-4.8-02071d?style=flat-square&logo=socket.io&logoColor=6bcbf7" alt="Socket.IO 4.8" />
+  <img src="https://img.shields.io/badge/YouTube-Official_Embed-02071d?style=flat-square&logo=youtube&logoColor=6bcbf7" alt="YouTube official embed" />
+</p>
+ 
+<p>
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#deploy-on-render">Deploy</a>
+</p>
+ 
 </div>
-
+ 
+<!-- Add a screenshot or GIF of a listening room here, for example:
+![A Stoic listening room](./docs/screenshot.png)
+-->
+ 
+---
+ 
+## How it works
+ 
+1. **Create** a room.
+2. **Share** the invite link. It lasts 24 hours.
+3. **Listen** together. Everyone hears the same moment of the same video.
+ 
+Each room holds up to **10 people**. Rooms exist only in server memory, so they are gone once the server restarts.
+ 
 ## Features
-
-| Category | What's included |
-| --- | --- |
-| **Synced Listening** | Official YouTube IFrame player synced in real time, crossfade-style track switches, loop mode (`Off / Song / Queue`), volume/mute slider, and lock-screen / headset `MediaSession` controls. |
-| **Smart Radio & Queue** | Music-only (`videoCategoryId=10`) popularity-weighted artist & scene radio shuffle, clickable search cards with `Play next` and `+ Queue`, drag-and-drop queue reordering, live **Up Next** preview strip, and session **History** tab. |
-| **Synced Lyrics** | Real-time LRC lyrics via a CSP-safe `/api/lyrics` proxy (`lrclib.net` with `lyrics.ovh` fallback), Apple Music-style active line highlight, and click-to-seek on any lyric line. |
-| **Social & Room Controls** | Invite-only links with built-in monochrome **SVG QR code**, **Pass host** control, vote-skip counter, live listener avatars & "listening together" indicator, typing indicator, room activity micro-feed, emoji reactions with progress pins, and `1080×1080` PNG story card export. |
-| **Design & UX** | Editorial dark UI with blurred ambient backdrop, subtle film grain, dynamic artwork accent tint, room vibe presets (`Default / Late Night / Focus / Pre-game`), 4 accent themes, `⌘K` / `Ctrl+K` command palette, sleep timer (`15m / 30m / 1h / End of song`), mobile bottom-sheet & sticky mini-player, and offline-ready PWA shell. |
-| **Security & Privacy** | Zero accounts, zero database (rooms live in RAM only), strict CSP (`default-src 'self'`), `HttpOnly; SameSite=Strict` cookies (`Secure` in production), HSTS, WebSocket `Origin` validation, `X-Stoic` API header checks, per-IP/session rate limiting, and zero media downloads. |
-
-## Keyboard Shortcuts
-
-| Key | Action |
-| --- | --- |
-| `Space` | Play / Pause |
-| `N` | Skip track |
-| `/` | Focus search |
-| `M` | Mute / Unmute |
-| `⌘K` / `Ctrl+K` | Open command palette |
-
-## Run Locally
-
+ 
+**Listening**
+- Play, pause, seek and skip stay in sync for everyone, with drift checks
+- Search as you type, with results sorted by view count
+- Queue controls: play now, play next, add to queue, reorder and remove
+- Optional autoplay radio that shuffles related songs when the queue is empty
+ 
+**Together**
+- Live chat (last 50 messages)
+- Floating emoji reactions: 🔥 ❤️ 👏 💯
+- Optional host-only playback, where guests can vote to skip
+ 
+**Privacy and safety**
+- Invite-only rooms that the host can lock
+- Invite links expire after 24 hours and are stored as SHA-256 hashes
+- A blurred thumbnail backdrop changes with each track (just for the mood)
+ 
+## Quick start
+ 
+**You need:** [Node.js](https://nodejs.org) 18 or newer, and a YouTube Data API v3 key.
+ 
+<details>
+<summary><strong>How to get a YouTube API key</strong></summary>
+ 
+1. Open the [Google Cloud Console](https://console.cloud.google.com/) and create a project.
+2. Enable **YouTube Data API v3**.
+3. Go to **Credentials**, choose **Create credentials**, then **API key**.
+ 
+</details>
+ 
 ```bash
+# 1. Get the code (replace <your-username>)
+git clone https://github.com/<your-username>/stoic.git
+cd stoic
+ 
+# 2. Install dependencies
 npm install
+ 
+# 3. Create your settings file, then add your API key to it
 cp .env.example .env
-```
-
-Add your YouTube Data API v3 key to `.env`:
-
-```env
-YOUTUBE_API_KEY=your_youtube_api_key_here
-```
-
-Start the dev server (automatically loads `.env`):
-
-```bash
+ 
+# 4. Start the server
 npm run dev
 ```
-
-*(On Windows PowerShell if scripts are restricted, run `npm.cmd run dev`.)*
-
-Open `http://localhost:3000`.
-
-## Deploy to Render
-
-| Setting | Value |
+ 
+Then open **http://localhost:3000**.
+ 
+### Settings (`.env`)
+ 
+| Variable | Description | Example |
+| --- | --- | --- |
+| `YOUTUBE_API_KEY` | Your YouTube Data API v3 key | `your_api_key_here` |
+| `PORT` | Port the server runs on | `3000` |
+| `ALLOWED_ORIGINS` | Web address allowed to connect | `http://localhost:3000` |
+ 
+## Keyboard shortcuts
+ 
+| Key | Action |
 | --- | --- |
-| **Runtime** | `Node` |
-| **Build Command** | `npm install` |
-| **Start Command** | `node server/index.js` |
-| **Health Check Path** | `/health` |
-
-| Env Var | Value |
+| `Space` | Play / pause |
+| `N` | Next track |
+| `/` | Jump to search |
+ 
+Shortcuts are off while you type in search or chat.
+ 
+## Deploy on Render
+ 
+1. Push the code to GitHub. Never commit `.env` or `node_modules`.
+2. On [Render](https://render.com), create a new **Web Service** and connect your repo.
+3. Set the commands:
+   - **Build command:** `npm install`
+   - **Start command:** `node server/index.js`
+4. Add the environment variables:
+ 
+| Variable | Value |
 | --- | --- |
-| `YOUTUBE_API_KEY` | Your YouTube Data API v3 key *(restrict to YouTube Data API v3 only in Google Cloud Console)* |
+| `YOUTUBE_API_KEY` | Your API key |
 | `NODE_ENV` | `production` |
 | `TRUST_PROXY` | `1` |
-| `ALLOWED_ORIGINS` | Your live Render URL with **no trailing `/`** (e.g. `https://your-service.onrender.com`) |
-
-> Never commit `.env` or `node_modules/`. After deploying, update `og:image` and `twitter:image` in `public/index.html` to your full live URL for WhatsApp/Discord link previews.
-
-## Project Structure
-
+| `ALLOWED_ORIGINS` | `https://your-app.onrender.com` (no trailing `/`) |
+ 
+## Project structure
+ 
 ```text
 stoic/
-├── server/
-│   ├── index.js        # Express, Helmet CSP, Socket.IO, /health, /api/search, /api/lyrics
-│   ├── rooms.js        # In-memory rooms, queue, host transfer, skip votes, chat
-│   ├── youtube.js      # YouTube Data API v3 search, duration/view parsing, lookup
-│   ├── sessions.js     # Ephemeral cookie sessions
-│   └── limits.js       # Rate limiting
-├── public/
-│   ├── index.html      # App shell, OG metadata, PWA manifest link
-│   ├── style.css       # Editorial dark theme, GPU layers, responsive mobile sheet
-│   ├── app.js          # Sync engine, radio shuffle, lyrics, QR code, Cmd+K, MediaSession
-│   ├── theme.js        # Cross-page theme & vibe sync (CSP-safe)
-│   ├── privacy.html    # In-app privacy notice
-│   ├── manifest.json   # PWA manifest
-│   ├── sw.js           # Static app-shell service worker
-│   ├── favicon.svg
-│   ├── stoic-logo.svg
-│   └── stoic-wordmark.png
-├── privacy.md
+├── public/                 # Frontend
+│   ├── index.html          # Landing, lobby and listening room
+│   ├── privacy.html        # Privacy notice
+│   ├── style.css           # Design and animations
+│   ├── app.js              # Sync, YouTube player and search
+│   ├── favicon.svg         # Favicon
+│   └── stoic-wordmark.svg  # Logo
+├── server/                 # Backend
+│   ├── index.js            # Express, security headers and Socket.IO
+│   ├── rooms.js            # Rooms, queue and skip votes
+│   ├── youtube.js          # YouTube search
+│   ├── sessions.js         # HttpOnly session store
+│   └── limits.js           # Rate limiter
+├── .env.example
 ├── package.json
 └── README.md
 ```
-
-## Privacy & Terms
-
-Stoic does not download, proxy, or store audio or video. Playback runs through YouTube's official embedded player. See [privacy.md](./privacy.md) for full details.
+ 
+## Privacy
+ 
+Stoic plays everything through YouTube's official embedded player. It does **not** download, cache or re-host audio or video. Stoic has no analytics of its own, but YouTube's player is covered by [Google's privacy policy](https://policies.google.com/privacy).
+ 
+See [privacy.md](./privacy.md) for details.
+ 
