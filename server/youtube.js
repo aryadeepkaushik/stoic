@@ -144,22 +144,31 @@ function createYouTubeService({ apiKey = '', fetchImpl = globalThis.fetch, now =
 
   // Searches embeddable videos. Returns [{videoId, title, channel}].
   // Throws "disabled" without an API key, and "query" for a query under two characters.
-  async function search(rawQuery) {
+  function parseDurationSec(iso) {
+    if (typeof iso !== 'string') return 0;
+    const m = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(iso);
+    if (!m) return 0;
+    return (Number(m[1] || 0) * 3600) + (Number(m[2] || 0) * 60) + Number(m[3] || 0);
+  }
+
+  async function search(rawQuery, { musicOnly = false } = {}) {
     if (!enabled) throw new YouTubeError('disabled');
     const query = cleanText(rawQuery, MAX_QUERY);
     if (Array.from(query).length < MIN_QUERY) throw new YouTubeError('query');
 
-    const cacheId = `search:${query.toLowerCase()}`;
+    const cacheId = `search:${musicOnly ? 'm:' : ''}${query.toLowerCase()}`;
     const hit = cacheGet(cacheId);
     if (hit) return hit.slice();
 
-    const data = await getJson(SEARCH_ENDPOINT, {
+    const params = {
       part: 'snippet',
       type: 'video',
       videoEmbeddable: 'true',
       maxResults: RESULT_LIMIT,
       q: query,
-    });
+    };
+    if (musicOnly) params.videoCategoryId = '10';
+    const data = await getJson(SEARCH_ENDPOINT, params);
     const items = Array.isArray(data && data.items) ? data.items : [];
 
     const results = [];
@@ -172,6 +181,7 @@ function createYouTubeService({ apiKey = '', fetchImpl = globalThis.fetch, now =
         title: cleanText(snippet.title, TITLE_MAX) || 'Untitled video',
         channel: cleanText(snippet.channelTitle, CHANNEL_MAX),
         viewCount: 0,
+        durationSec: 0,
       });
     }
 
@@ -179,18 +189,22 @@ function createYouTubeService({ apiKey = '', fetchImpl = globalThis.fetch, now =
     if (results.length > 0) {
       try {
         const statsData = await getJson(VIDEOS_ENDPOINT, {
-          part: 'statistics',
+          part: 'statistics,contentDetails',
           id: results.map((r) => r.videoId).join(','),
         });
         const statsItems = Array.isArray(statsData && statsData.items) ? statsData.items : [];
         const counts = new Map();
+        const durations = new Map();
         for (const s of statsItems) {
-          if (s && isVideoId(s.id) && s.statistics) {
-            counts.set(s.id, Number.parseInt(s.statistics.viewCount, 10) || 0);
+          if (!s || !isVideoId(s.id)) continue;
+          if (s.statistics) counts.set(s.id, Number.parseInt(s.statistics.viewCount, 10) || 0);
+          if (s.contentDetails && s.contentDetails.duration) {
+            durations.set(s.id, parseDurationSec(s.contentDetails.duration));
           }
         }
         for (const r of results) {
           if (counts.has(r.videoId)) r.viewCount = counts.get(r.videoId);
+          if (durations.has(r.videoId)) r.durationSec = durations.get(r.videoId);
         }
         results.sort((a, b) => b.viewCount - a.viewCount);
       } catch {
