@@ -5,6 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Stoic · Listen together</title>
   <meta name="description" content="Private, invite-only listening rooms using YouTube’s official embedded player.">
+  <meta property="og:title" content="Stoic · Same track. Same second.">
+  <meta property="og:description" content="Private, invite-only listening rooms synced with YouTube. No accounts, nothing left behind.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="/stoic-wordmark.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Stoic · Same track. Same second.">
+  <meta name="twitter:description" content="Private, invite-only listening rooms synced with YouTube.">
+  <meta name="twitter:image" content="/stoic-wordmark.png">
+  <meta name="theme-color" content="#0b0d14">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
   <script src="/socket.io/socket.io.js" defer></script>
@@ -70,6 +79,12 @@
         </svg>
         <span>Stoic</span>
       </a>
+      <div class="theme-picker" role="group" aria-label="Accent color theme">
+        <button class="swatch" type="button" data-theme="ice" title="Ice Blue" aria-label="Ice Blue theme"></button>
+        <button class="swatch" type="button" data-theme="amber" title="Amber Gold" aria-label="Amber Gold theme"></button>
+        <button class="swatch" type="button" data-theme="violet" title="Violet Dusk" aria-label="Violet Dusk theme"></button>
+        <button class="swatch" type="button" data-theme="emerald" title="Emerald" aria-label="Emerald theme"></button>
+      </div>
     </div>
   </header>
 
@@ -84,9 +99,9 @@
     <section id="view-landing" class="view" aria-labelledby="landing-title">
       <div class="wrap hero">
         <div class="hero-text">
-          <p class="eyebrow">Private rooms · Zero accounts</p>
+          <p class="eyebrow">Invite-only listening</p>
           <h1 id="landing-title">Same track. <span class="hero-accent">Same second.</span> Zero noise.</h1>
-          <p class="lede">Drop a YouTube link. Send the key. Everyone hits play in lockstep — live chat beside the player, no sign-ups, nothing kept when the night ends.</p>
+          <p class="lede">Drop a link. Send the room. Play in sync with zero sign-ups and nothing left behind.</p>
           <div class="actions">
             <button class="btn btn-primary" type="button" data-start="create">Start a room</button>
             <button class="btn btn-secondary" type="button" data-start="join">Join a room</button>
@@ -164,15 +179,17 @@
         </section>
 
         <div class="field name-field">
-          <label for="name">Your display name (required)</label>
+          <label for="name">Display name</label>
           <input id="name" type="text" maxlength="40" required autocomplete="nickname" spellcheck="false" placeholder="Enter your name" aria-describedby="name-hint">
-          <p id="name-hint" class="hint">Required to start or join a room. Up to 40 characters.</p>
+          <p id="name-hint" class="hint">Required · max 40 chars</p>
         </div>
 
         <div class="lobby-grid">
           <form id="create-form" class="panel-card" novalidate>
             <h2>Start a room</h2>
             <p>You become the host. Send the invite link to the people you want to listen with.</p>
+            <label for="room-name-input">Room name (optional)</label>
+            <input id="room-name-input" type="text" maxlength="50" autocomplete="off" placeholder="e.g. Late night drive">
             <button id="create-btn" class="btn btn-primary" type="submit">Start a room</button>
           </form>
 
@@ -196,7 +213,10 @@
         <header class="room-head">
           <div class="room-head-text">
             <h1 id="room-title">Listening room</h1>
-            <p id="room-sub" class="room-sub">Private and invite-only</p>
+            <div class="room-meta-row">
+              <p id="room-sub" class="room-sub">Private and invite-only</p>
+              <div id="listener-avatars" class="listener-avatars" aria-label="Listeners in this room"></div>
+            </div>
           </div>
           <div class="room-head-actions">
             <span id="connection" class="chip" role="status" data-state="connecting">Connecting…</span>
@@ -224,7 +244,7 @@
                   <rect class="bar-outer" x="21" y="8" width="4" height="12"/>
                 </svg>
                 <p class="player-empty-title">Queue is quiet</p>
-                <p class="player-empty-text">Drop a YouTube link or search on the right to start the room.</p>
+                <p class="player-empty-text">Search or paste a YouTube link to start.</p>
               </div>
             </div>
 
@@ -239,15 +259,20 @@
               <span id="time-elapsed" class="time-code">0:00</span>
               <div id="progress-track" class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
                 <div id="progress-fill" class="progress-fill"></div>
+                <div id="progress-knob" class="progress-knob" aria-hidden="true"></div>
+                <div id="progress-tip" class="progress-tip" aria-hidden="true">0:00</div>
               </div>
               <span id="time-total" class="time-code">0:00</span>
             </div>
 
             <div class="now-row">
-              <div class="now">
-                <p id="now-label" class="now-label">Current video</p>
-                <p id="now-title" class="now-title">Nothing queued yet</p>
-                <p id="now-by" class="now-by"></p>
+              <div class="now-meta-wrap">
+                <img id="now-thumb" class="now-thumb" alt="" decoding="async" hidden>
+                <div class="now">
+                  <p id="now-label" class="now-label">Current video</p>
+                  <p id="now-title" class="now-title">Nothing queued yet</p>
+                  <p id="now-by" class="now-by"></p>
+                </div>
               </div>
               <div class="reactions" role="group" aria-label="Send reaction">
                 <button class="react-btn" type="button" data-react="🔥" aria-label="React with fire">🔥</button>
@@ -282,7 +307,7 @@
               </button>
             </div>
             <p id="control-note" class="control-note"></p>
-            <p class="shortcuts-hint" aria-hidden="true">Shortcuts: <kbd>Space</kbd> play/pause · <kbd>N</kbd> skip · <kbd>/</kbd> search</p>
+            <p class="shortcuts-hint" aria-hidden="true"><kbd>Space</kbd> play/pause · <kbd>N</kbd> skip · <kbd>/</kbd> search</p>
           </div>
 
           <aside class="rail" aria-label="Queue, chat, and people">
@@ -300,9 +325,9 @@
 
             <section id="panel-queue" class="panel" role="tabpanel" aria-labelledby="tab-queue">
               <form id="add-form" class="add-form" novalidate>
-                <label for="add-input">Add a YouTube link or search</label>
-                <input id="add-input" type="text" maxlength="300" autocomplete="off" spellcheck="false" placeholder="Paste a link, video ID, or search…" aria-describedby="add-hint search-hint">
-                <p id="add-hint" class="hint">youtube.com, youtu.be, video ID, or keywords.</p>
+                <label for="add-input">Search or paste link</label>
+                <input id="add-input" type="text" maxlength="300" autocomplete="off" spellcheck="false" placeholder="Search songs, artists, or paste URL…" aria-describedby="add-hint search-hint">
+                <p id="add-hint" class="hint"></p>
                 <div class="add-actions">
                   <button id="add-btn" class="btn btn-primary" type="submit">Add to queue</button>
                   <button id="search-btn" class="btn btn-secondary" type="button" disabled>Search YouTube</button>
@@ -326,13 +351,15 @@
                   <input id="autoplay-toggle" type="checkbox" checked>
                   <span>Autoplay related songs</span>
                 </label>
+                <button id="export-btn" class="btn btn-quiet btn-sm" type="button">Export playlist</button>
               </div>
               <ol id="queue" class="queue" aria-label="Queue"></ol>
-              <p id="queue-empty" class="empty">The queue is empty. Add a video to start listening.</p>
+              <p id="queue-empty" class="empty">Nothing queued yet.</p>
             </section>
 
             <section id="panel-chat" class="panel" role="tabpanel" aria-labelledby="tab-chat" hidden>
               <div id="chat-log" class="chat-log" role="log" aria-label="Room chat" tabindex="0"></div>
+              <p id="typing-note" class="typing-note" role="status" aria-live="polite"></p>
               <form id="chat-form" class="chat-form" novalidate>
                 <label for="chat-input">Message</label>
                 <div class="chat-row">
@@ -381,6 +408,10 @@
     <form method="dialog" class="dialog-body">
       <h2 id="settings-title">Room settings</h2>
       <p class="hint">Only the host can change these settings.</p>
+      <div class="field">
+        <label for="set-room-name">Room name</label>
+        <input id="set-room-name" type="text" maxlength="50" autocomplete="off" placeholder="Listening room">
+      </div>
       <div class="check">
         <input id="set-host-only" type="checkbox">
         <label for="set-host-only">Only the host can play, pause, and skip</label>
@@ -408,5 +439,6 @@
       </p>
     </div>
   </footer>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>
