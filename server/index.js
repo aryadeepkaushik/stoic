@@ -220,7 +220,7 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
     },
   );
 
-  app.get('/api/search', limitHttp('search', 20, MINUTE), async (req, res) => {
+  app.get('/api/search', limitHttp('search', 10, MINUTE), async (req, res) => {
     res.set('Cache-Control', 'no-store');
 
     const sid = sessions.fromCookieHeader(req.headers.cookie);
@@ -284,7 +284,14 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
       // A same-origin polling request may omit it, so a missing Origin is allowed.
       // The session cookie is still required on every connection.
       const origin = req.headers.origin;
-      callback(null, origin === undefined || allowedOrigins.includes(origin));
+      const isWsUpgrade =
+        typeof req.headers.upgrade === 'string' &&
+        req.headers.upgrade.toLowerCase() === 'websocket';
+      if (origin === undefined) {
+        callback(null, !isWsUpgrade);
+        return;
+      }
+      callback(null, allowedOrigins.includes(origin));
     },
   });
 
