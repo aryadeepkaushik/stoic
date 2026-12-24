@@ -132,6 +132,13 @@
     autoQueuedFor: null,
     autoplayEnabled: true,
     skipVotes: { count: 0, needed: 1 },
+    roomName: 'Listening room',
+    myName: '',
+    sessionTracks: [],
+    toastTimer: null,
+    copyTimer: null,
+    typingTimer: null,
+    lastTypingSent: 0,
   };
 
   // ---------- Small helpers ----------
@@ -145,8 +152,22 @@
     return node;
   }
 
+  function showToast(text) {
+    const node = $('toast');
+    if (!node || !text) return;
+    node.textContent = text;
+    node.hidden = false;
+    clearTimeout(S.toastTimer);
+    S.toastTimer = setTimeout(() => {
+      node.hidden = true;
+    }, 2600);
+  }
+
   function setStatus(id, text) {
     $(id).textContent = text || '';
+    if (text && (id === 'add-status' || id === 'invite-status' || id === 'people-status')) {
+      showToast(text);
+    }
   }
 
   function setBusy(button, busy) {
@@ -399,6 +420,7 @@
     socket.on('state', onStateEvent);
     socket.on('chat', onChatEvent);
     socket.on('kicked', onKicked);
+    socket.on('typing', onTypingEvent);
     setConnection('connecting');
     socket.connect();
   }
@@ -469,6 +491,16 @@
     }
   }
 
+  function onTypingEvent(data) {
+    const note = $('typing-note');
+    if (!note || !data || !data.name) return;
+    note.textContent = `${data.name} is typing…`;
+    clearTimeout(S.typingTimer);
+    S.typingTimer = setTimeout(() => {
+      note.textContent = '';
+    }, 2600);
+  }
+
   function onKicked(data) {
     const reason = data && data.reason;
     leaveRoom(ENDED_MESSAGES[reason] || MESSAGES.session_expired);
@@ -477,7 +509,12 @@
   // ---------- Room state ----------
 
   function applyRoomFields(data) {
+    if (typeof data.roomName === 'string' && data.roomName.trim()) {
+      S.roomName = data.roomName.trim();
+    }
     S.isHost = data.isHost === true;
+    const me = Array.isArray(data.members) ? data.members.find((m) => m.isYou) : null;
+    if (me && me.name) S.myName = me.name;
     S.locked = data.locked === true;
     S.hostOnlyControl = data.hostOnlyControl === true;
     S.queue = Array.isArray(data.queue) ? data.queue : [];
@@ -547,6 +584,9 @@
     clearTimeout(S.gateTimer);
     clearTimeout(S.syncNoteTimer);
     S.roomId = null;
+    S.roomName = 'Listening room';
+    S.sessionTracks = [];
+    document.title = 'Stoic · Listen together';
     S.isHost = false;
     S.locked = false;
     S.hostOnlyControl = false;
@@ -610,7 +650,7 @@
 
   function renderHeader() {
     const host = S.members.find((m) => m.isHost);
-    $('room-title').textContent = 'Listening room';
+    $('room-title').textContent = S.roomName || 'Listening room';
     $('room-sub').textContent = `Hosted by ${host ? host.name : 'the host'} · Private and invite-only`;
     renderInviteButtons();
   }
@@ -639,10 +679,24 @@
       meta.append('Added by ', el('span', 'added', memberName(item.addedBy)));
       main.append(meta);
       li.append(main);
+      const ctrls = el('div', 'queue-item-actions');
+      if (item.videoId && VIDEO_ID_RE.test(item.videoId)) {
+        const cp = el('button', 'q-btn', '⧉');
+        cp.type = 'button';
+        cp.dataset.qcopy = item.videoId;
+        cp.title = 'Copy YouTube link';
+        cp.setAttribute('aria-label', `Copy link for “${item.title}”`);
+        ctrls.append(cp);
+      }
       if (current) {
-        li.append(el('span', 'badge', 'Current'));
+        const isPlaying = Boolean(S.state && S.state.playing);
+        const badge = el('span', isPlaying ? 'badge eq-badge is-playing' : 'badge eq-badge');
+        const bars = el('span', 'eq-bars');
+        bars.setAttribute('aria-hidden', 'true');
+        bars.append(document.createElement('i'), document.createElement('i'), document.createElement('i'));
+        badge.append(bars, isPlaying ? 'Playing' : 'Paused');
+        li.append(badge);
       } else if (canControl()) {
-        const ctrls = el('div', 'queue-item-actions');
         if (index > 1) {
           const up = el('button', 'q-btn', '↑');
           up.type = 'button';
@@ -664,8 +718,8 @@
         rm.dataset.qrm = item.id;
         rm.setAttribute('aria-label', `Remove “${item.title}” from queue`);
         ctrls.append(rm);
-        li.append(ctrls);
       }
+      if (ctrls.children.length > 0) li.append(ctrls);
       list.append(li);
     });
     $('queue-count').textContent = String(S.queue.length);
@@ -676,12 +730,39 @@
     }
   }
 
+  function trackSessionHistory(item) {
+    if (!item || !item.videoId) return;
+    if (!S.sessionTracks.some((t) => t.videoId === item.videoId)) {
+      S.sessionTracks.push({ videoId: item.videoId, title: item.title || 'Untitled video' });
+    }
+  }
+
   function renderNow() {
     const head = S.queue[0];
     const playing = Boolean(head && S.state && S.state.playing);
     $('now-label').textContent = head ? (playing ? 'Playing' : 'Paused') : 'Nothing queued';
     $('now-title').textContent = head ? (head.title || 'Untitled video') : 'Add a video to the queue to start.';
     $('now-by').textContent = head ? `Added by ${memberName(head.addedBy)}` : '';
+    const thumb = $('now-thumb');
+    if (thumb) {
+      if (head && VIDEO_ID_RE.test(head.videoId)) {
+        const src = `https://i.ytimg.com/vi/${encodeURIComponent(head.videoId)}/mqdefault.jpg`;
+        if (thumb.getAttribute('src') !== src) thumb.src = src;
+        thumb.hidden = false;
+        thumb.classList.toggle('is-playing', playing);
+      } else {
+        thumb.hidden = true;
+        thumb.removeAttribute('src');
+        thumb.classList.remove('is-playing');
+      }
+    }
+    if (head && S.roomId) {
+      trackSessionHistory(head);
+      const prefix = playing ? '▶ ' : '❚❚ ';
+      document.title = `${prefix}${head.title || 'Listening'} · Stoic`;
+    } else {
+      document.title = 'Stoic · Listen together';
+    }
   }
 
   function renderMembers() {
@@ -701,6 +782,25 @@
         li.append(button);
       }
       list.append(li);
+    }
+    const avatarWrap = $('listener-avatars');
+    if (avatarWrap) {
+      avatarWrap.replaceChildren();
+      const maxShown = 5;
+      S.members.slice(0, maxShown).forEach((m) => {
+        const ch = (String(m.name || '?').trim()[0] || '?').toUpperCase();
+        const cls = ['avatar-pill'];
+        if (m.isHost) cls.push('is-host');
+        if (!m.online) cls.push('is-offline');
+        const pill = el('span', cls.join(' '), ch);
+        pill.title = m.isHost ? `${m.name} (Host)` : m.name;
+        avatarWrap.append(pill);
+      });
+      if (S.members.length > maxShown) {
+        const more = el('span', 'avatar-pill is-more', `+${S.members.length - maxShown}`);
+        more.title = `${S.members.length - maxShown} more`;
+        avatarWrap.append(more);
+      }
     }
     $('people-count').textContent = String(S.members.length);
     $('people-note').textContent = S.isHost
@@ -756,7 +856,8 @@
   }
 
   function chatLine(msg) {
-    const row = el('div', 'msg');
+    const mine = Boolean(S.myName && msg.name === S.myName);
+    const row = el('div', mine ? 'msg is-mine' : 'msg');
     row.append(el('span', 'msg-name', msg.name || 'Guest'));
     const date = validTime(msg.at);
     if (date) {
@@ -778,6 +879,8 @@
   function syncSettingsInputs() {
     $('set-host-only').checked = S.hostOnlyControl;
     $('set-locked').checked = S.locked;
+    const rn = $('set-room-name');
+    if (rn && document.activeElement !== rn) rn.value = S.roomName || '';
   }
 
   function renderInvite() {
@@ -1138,7 +1241,11 @@
     elapsedEl.textContent = formatTime(cur);
     totalEl.textContent = safeDur > 0 ? formatTime(safeDur) : '--:--';
     fillEl.style.width = `${pct.toFixed(2)}%`;
+    const knobEl = $('progress-knob');
+    if (knobEl) knobEl.style.left = `${pct.toFixed(2)}%`;
     trackEl.setAttribute('aria-valuenow', String(Math.round(pct)));
+    const frame = $('player-frame');
+    if (frame) frame.classList.toggle('is-playing', Boolean(S.state && S.state.playing && S.currentVideoId));
   }
 
   function spawnReaction(emoji) {
@@ -1217,6 +1324,17 @@
     }
     const seq = ++S.searchSeq;
     if (!isLive) setBusy(button, true);
+    const listEl = $('results-list');
+    listEl.replaceChildren();
+    for (let i = 0; i < 3; i++) {
+      const sk = el('li', 'skeleton-row');
+      const lines = el('div', 'skeleton-lines');
+      lines.append(el('div', 'skeleton-line'), el('div', 'skeleton-line short'));
+      sk.append(el('div', 'skeleton-box'), lines);
+      listEl.append(sk);
+    }
+    $('results-state').textContent = 'Searching…';
+    $('results').hidden = false;
     try {
       const results = await api(`/api/search?q=${encodeURIComponent(q)}`);
       if (seq !== S.searchSeq) return;
@@ -1429,7 +1547,9 @@
     }
     setBusy($('create-btn'), true);
     try {
-      const ack = await emit('room:create', { name });
+      const rnEl = $('room-name-input');
+      const roomName = rnEl ? rnEl.value.trim() : '';
+      const ack = await emit('room:create', { name, roomName });
       enterRoom(ack, ack.invite, { focus: true });
       openInvite();
     } catch (err) {
@@ -1507,6 +1627,17 @@
     try {
       await navigator.clipboard.writeText(input.value);
       setStatus('invite-status', 'Link copied.');
+      const copyBtn = $('copy-btn');
+      const span = copyBtn ? copyBtn.querySelector('span') : null;
+      if (copyBtn && span) {
+        copyBtn.classList.add('is-copied');
+        span.textContent = 'Copied ✓';
+        clearTimeout(S.copyTimer);
+        S.copyTimer = setTimeout(() => {
+          copyBtn.classList.remove('is-copied');
+          span.textContent = 'Copy link';
+        }, 2000);
+      }
     } catch (err) {
       input.focus();
       input.select();
@@ -1630,6 +1761,17 @@
     });
     $('results-list').addEventListener('click', onResultClick);
     $('queue').addEventListener('click', async (event) => {
+      const copyBtn = event.target.closest('[data-qcopy]');
+      if (copyBtn) {
+        const url = `https://youtu.be/${copyBtn.dataset.qcopy}`;
+        try {
+          await navigator.clipboard.writeText(url);
+          showToast('Track link copied.');
+        } catch {
+          showToast(url);
+        }
+        return;
+      }
       const moveBtn = event.target.closest('[data-qmove]');
       if (moveBtn) {
         try {
@@ -1649,6 +1791,77 @@
       }
     });
     $('chat-form').addEventListener('submit', onChat);
+    // 4-color accent theme switcher
+    function applyTheme(name) {
+      const valid = ['ice', 'amber', 'violet', 'emerald'].includes(name) ? name : 'ice';
+      if (valid === 'ice') document.documentElement.removeAttribute('data-theme');
+      else document.documentElement.dataset.theme = valid;
+      for (const sw of document.querySelectorAll('.swatch')) {
+        sw.classList.toggle('is-active', sw.dataset.theme === valid);
+      }
+      try { localStorage.setItem('stoic-theme', valid); } catch {}
+    }
+    try { applyTheme(localStorage.getItem('stoic-theme') || 'ice'); } catch { applyTheme('ice'); }
+    for (const sw of document.querySelectorAll('.swatch')) {
+      sw.addEventListener('click', () => applyTheme(sw.dataset.theme));
+    }
+
+    // Export playlist button
+    const exportBtn = $('export-btn');
+    if (exportBtn) {
+      exportBtn.addEventListener('click', () => {
+        const all = S.sessionTracks.slice();
+        for (const q of S.queue) {
+          if (q && q.videoId && !all.some((t) => t.videoId === q.videoId)) {
+            all.push({ videoId: q.videoId, title: q.title || 'Untitled video' });
+          }
+        }
+        if (!all.length) {
+          showToast('Nothing to export yet.');
+          return;
+        }
+        const lines = all.map((t, i) => `${i + 1}. ${t.title} — https://youtu.be/${t.videoId}`);
+        const blob = new Blob([`${S.roomName || 'Stoic'} Playlist\n\n${lines.join('\n')}\n`], { type: 'text/plain;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'stoic-playlist.txt';
+        a.click();
+        URL.revokeObjectURL(a.href);
+        showToast(`Exported ${all.length} track${all.length === 1 ? '' : 's'}.`);
+      });
+    }
+
+    // Custom room name rename in Settings
+    const setRn = $('set-room-name');
+    if (setRn) {
+      setRn.addEventListener('change', async () => {
+        try {
+          await emit('room:settings', { roomName: setRn.value.trim() });
+          setStatus('settings-status', 'Room name saved.');
+        } catch (err) {
+          setStatus('settings-status', errorText(err));
+        }
+      });
+    }
+
+    // Hide now-thumb on error
+    const nowThumb = $('now-thumb');
+    if (nowThumb) {
+      nowThumb.addEventListener('error', () => { nowThumb.hidden = true; });
+    }
+
+    // Emit throttled typing indicator in Chat
+    const chatInput = $('chat-input');
+    if (chatInput) {
+      chatInput.addEventListener('input', () => {
+        if (!S.roomId || !chatInput.value.trim()) return;
+        const t = Date.now();
+        if (t - S.lastTypingSent < 2000) return;
+        S.lastTypingSent = t;
+        emit('chat:typing').catch(() => {});
+      });
+    }
+
     const apToggle = $('autoplay-toggle');
     if (apToggle) {
       apToggle.checked = S.autoplayEnabled;
@@ -1659,6 +1872,16 @@
     }
     const progressTrack = $('progress-track');
     if (progressTrack) {
+      progressTrack.addEventListener('mousemove', (event) => {
+        const tip = $('progress-tip');
+        if (!tip || !S.playerReady || !S.currentVideoId) return;
+        const dur = typeof S.player.getDuration === 'function' ? S.player.getDuration() : 0;
+        if (!Number.isFinite(dur) || dur <= 0) return;
+        const rect = progressTrack.getBoundingClientRect();
+        const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+        tip.style.left = `${(ratio * 100).toFixed(1)}%`;
+        tip.textContent = formatTime(ratio * dur);
+      });
       progressTrack.addEventListener('click', (event) => {
         if (!canControl() || !S.playerReady || !S.currentVideoId) return;
         const dur = typeof S.player.getDuration === 'function' ? S.player.getDuration() : 0;
