@@ -121,6 +121,7 @@ function createRoomStore({ now = Date.now, limits = {} } = {}) {
   function removeMember(room, member) {
     room.members.delete(member.memberId);
     room.bySid.delete(member.sid);
+    room.skipVotes.delete(member.sid);
   }
 
   function closeRoom(room, reason) {
