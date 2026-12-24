@@ -15,6 +15,7 @@ const ACTIONS = new Set(['play', 'pause', 'seek', 'skip', 'ended']);
 const TOKEN_RE = /^[A-Za-z0-9_-]{20,128}$/;
 const VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 const NAME_MAX = 40;
+const ROOM_NAME_MAX = 50;
 const TITLE_MAX = 200;
 const CHAT_MAX = 500;
 const INVITE_BYTES = 32;
@@ -146,7 +147,7 @@ function createRoomStore({ now = Date.now, limits = {} } = {}) {
     return { room, member };
   }
 
-  function create({ sid, ip, name }) {
+  function create({ sid, ip, name, roomName = '' }) {
     if (rooms.size >= L.maxRooms) throw new RoomError('capacity');
     const hosted = ipCounts.get(ip) || 0;
     if (hosted >= L.maxRoomsPerIp) throw new RoomError('limit_rooms');
@@ -159,6 +160,7 @@ function createRoomStore({ now = Date.now, limits = {} } = {}) {
     const t = now();
     const room = {
       id,
+      name: cleanText(roomName, ROOM_NAME_MAX) || 'Listening room',
       ip,
       hostId: null,
       members: new Map(),
@@ -269,13 +271,17 @@ function createRoomStore({ now = Date.now, limits = {} } = {}) {
     return { removedSid: target.sid };
   }
 
-  function setSettings({ roomId, sid, locked, hostOnlyControl }) {
+  function setSettings({ roomId, sid, locked, hostOnlyControl, roomName }) {
     const { room } = requireHost(roomId, sid);
     if (typeof locked !== 'boolean' || typeof hostOnlyControl !== 'boolean') {
       throw new RoomError('bad_input');
     }
     room.locked = locked;
     room.hostOnlyControl = hostOnlyControl;
+    if (typeof roomName === 'string') {
+      const cleaned = cleanText(roomName, ROOM_NAME_MAX);
+      room.name = cleaned || 'Listening room';
+    }
     touch(room);
     emitChange(room);
   }
@@ -475,6 +481,7 @@ function createRoomStore({ now = Date.now, limits = {} } = {}) {
     const youAreHost = Boolean(me) && isHost(room, me);
     return {
       roomId: room.id,
+      roomName: room.name,
       isHost: youAreHost,
       locked: room.locked,
       hostOnlyControl: room.hostOnlyControl,
@@ -490,6 +497,7 @@ function createRoomStore({ now = Date.now, limits = {} } = {}) {
   function roomUpdate(room, sid) {
     const me = memberFor(room, sid);
     return {
+      roomName: room.name,
       locked: room.locked,
       hostOnlyControl: room.hostOnlyControl,
       queue: queueView(room),
