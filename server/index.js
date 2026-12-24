@@ -406,8 +406,9 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
       const body = asObject(payload);
       const sid = socket.data.sid;
       const name = typeof body.name === 'string' ? body.name : '';
+      const roomName = typeof body.roomName === 'string' ? body.roomName : '';
 
-      const { room, invite } = store.create({ sid, ip: socket.data.ip, name });
+      const { room, invite } = store.create({ sid, ip: socket.data.ip, name, roomName });
       const member = memberOf(room, sid);
       if (!member) throw new Error('member missing after create');
       attachSocket(socket, room, member);
@@ -477,6 +478,7 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
         locked: typeof body.locked === 'boolean' ? body.locked : room.locked,
         hostOnlyControl:
           typeof body.hostOnlyControl === 'boolean' ? body.hostOnlyControl : room.hostOnlyControl,
+        roomName: typeof body.roomName === 'string' ? body.roomName : undefined,
       });
       return {};
     });
@@ -592,6 +594,14 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
 
       const message = store.addChat({ roomId, sid, text });
       io.to(roomChannel(roomId)).emit('chat', message);
+      return {};
+    });
+
+    handle(socket, 'chat:typing', () => {
+      need(perSession(socket, 'typing', 10, 5 * SECOND));
+      const roomId = currentRoomId(socket);
+      const { member } = store.requireMember(roomId, socket.data.sid);
+      socket.to(roomChannel(roomId)).emit('typing', { name: member.name });
       return {};
     });
   });
