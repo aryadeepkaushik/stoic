@@ -30,6 +30,8 @@ const CSP_DIRECTIVES = {
   imgSrc: ["'self'", 'data:', 'https://i.ytimg.com'],
   connectSrc: ["'self'"],
   frameSrc: ['https://www.youtube.com'],
+  workerSrc: ["'self'"],
+  manifestSrc: ["'self'"],
   objectSrc: ["'none'"],
   baseUri: ["'none'"],
   formAction: ["'self'"],
@@ -176,6 +178,8 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
       contentSecurityPolicy: { useDefaults: false, directives: CSP_DIRECTIVES },
       referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
       crossOriginEmbedderPolicy: false,
+      crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+      hsts: isProduction ? { maxAge: 15552000, includeSubDomains: true } : false,
     }),
   );
 
@@ -186,6 +190,10 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
 
   app.use(express.json({ limit: '1kb' }));
   app.use(express.static(PUBLIC_DIR, { dotfiles: 'ignore' }));
+
+  app.get('/health', (_req, res) => {
+    res.status(200).json({ ok: true });
+  });
 
   app.post(
     '/api/session',
@@ -220,7 +228,117 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
     },
   );
 
-  app.get('/api/search', limitHttp('search', 10, MINUTE), async (req, res) => {
+  async function fetchJsonWithTimeout(url, timeoutMs = 5500) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, {
+        headers: { 'User-Agent': 'Stoic/0.4 (listening room)' },
+        signal: ctrl.signal,
+      });
+      if (!res.ok) return null;
+      const text = await res.text();
+      if (text.length > 250000) return null;
+      return JSON.parse(text);
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  app.get('/api/lyrics', limitHttp('lyrics', 30, MINUTE), requireStoicHeader, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const sid = sessions.fromCookieHeader(req.headers.cookie);
+    if (!sid || !sessions.isValid(sid)) {
+      res.status(401).json({ error: 'no_session' });
+      return;
+    }
+    const q = typeof req.query.q === 'string' ? req.query.q.replace(/\s+/g, ' ').trim().slice(0, 120) : '';
+    const artist = typeof req.query.artist === 'string' ? req.query.artist.replace(/\s+/g, ' ').trim().slice(0, 80) : '';
+    if (q.length < 2) {
+      res.status(400).json({ error: 'bad_input' });
+      return;
+    }
+
+    const normTokens = (s) => String(s || '')
+      .toLowerCase()
+      .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length >= 2);
+
+    const trackMatches = (candidateTitle, wantTitle) => {
+      const wantTokens = normTokens(wantTitle);
+      if (!wantTokens.length) return false;
+      const candLow = String(candidateTitle || '').toLowerCase();
+      const candTokens = new Set(normTokens(candidateTitle));
+      if (candLow.includes(String(wantTitle || '').toLowerCase())) return true;
+      const hits = wantTokens.filter((w) => candTokens.has(w)).length;
+      return hits >= Math.ceil(wantTokens.length * 0.6);
+    };
+
+    const pickBest = (list, wantTitle) => {
+      if (!Array.isArray(list) || !list.length) return null;
+      const matched = list.filter((item) => item && (item.syncedLyrics || item.plainLyrics) && trackMatches(item.trackName, wantTitle));
+      if (!matched.length) return null;
+      return matched.find((item) => item.syncedLyrics) || matched[0];
+    };
+
+    // Strip artist name from q to isolate bare track title for better matching
+    let bareTitle = q;
+    if (artist) {
+      const escaped = artist.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      bareTitle = q.replace(new RegExp(escaped, 'gi'), ' ').replace(/\s+/g, ' ').trim();
+    }
+    if (bareTitle.length < 2) bareTitle = q;
+
+    const attempts = [];
+    if (artist && bareTitle !== artist) {
+      attempts.push(`https://lrclib.net/api/search?track_name=${encodeURIComponent(bareTitle)}&artist_name=${encodeURIComponent(artist)}`);
+      attempts.push(`https://lrclib.net/api/search?q=${encodeURIComponent(`${bareTitle} ${artist}`)}`);
+    }
+    attempts.push(`https://lrclib.net/api/search?q=${encodeURIComponent(bareTitle)}`);
+
+    for (const url of attempts) {
+      const list = await fetchJsonWithTimeout(url);
+      const best = pickBest(list, bareTitle);
+      if (best) {
+        res.json({
+          found: true,
+          source: 'lrclib',
+          trackName: best.trackName ? String(best.trackName).slice(0, 120) : bareTitle,
+          artistName: best.artistName ? String(best.artistName).slice(0, 100) : artist,
+          syncedLyrics: best.syncedLyrics ? String(best.syncedLyrics).slice(0, 40000) : '',
+          plainLyrics: best.plainLyrics ? String(best.plainLyrics).slice(0, 40000) : '',
+        });
+        return;
+      }
+    }
+
+    // Fallback: free api.lyrics.ovh (plain lyrics) when we have artist + title
+    if (artist && bareTitle.length >= 2) {
+      const ovh = await fetchJsonWithTimeout(
+        `https://api.lyrics.ovh/v1/${encodeURIComponent(artist)}/${encodeURIComponent(bareTitle)}`,
+        5000,
+      );
+      if (ovh && typeof ovh.lyrics === 'string' && ovh.lyrics.trim()) {
+        res.json({
+          found: true,
+          source: 'lyrics.ovh',
+          trackName: bareTitle,
+          artistName: artist,
+          syncedLyrics: '',
+          plainLyrics: ovh.lyrics.trim().slice(0, 40000),
+        });
+        return;
+      }
+    }
+
+    res.json({ found: false });
+  });
+
+  app.get('/api/search', limitHttp('search', 10, MINUTE), requireStoicHeader, async (req, res) => {
     res.set('Cache-Control', 'no-store');
 
     const sid = sessions.fromCookieHeader(req.headers.cookie);
@@ -239,7 +357,7 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
     }
 
     try {
-      const results = await yt.search(q);
+      const results = await yt.search(q, { musicOnly: req.query.music === '1' });
       res.json(results);
     } catch (err) {
       if (isCode(err, 'disabled')) {
@@ -271,6 +389,16 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
       return res.status(500).json({ error: 'server_error' });
     }
     return res.status(status).json({ error: 'bad_request' });
+  });
+
+  // Never leak HTML stack traces on malformed JSON or unexpected HTTP errors.
+  app.use((err, _req, res, _next) => {
+    if (err && err.type === 'entity.parse.failed') {
+      res.status(400).json({ error: 'bad_input' });
+      return;
+    }
+    logError('http', err);
+    res.status(500).json({ error: 'server_error' });
   });
 
   // ---------- Socket.IO ----------
@@ -502,6 +630,29 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
       return {};
     });
 
+    handle(socket, 'host:transfer', (payload) => {
+      need(perSession(socket, 'settings', 30, MINUTE));
+      const body = asObject(payload);
+      const roomId = currentRoomId(socket);
+      const sid = socket.data.sid;
+      const memberId = typeof body.memberId === 'string' ? body.memberId : '';
+      const { previousHostName, newHostName } = store.transferHost({ roomId, sid, memberId });
+      emitActivity(roomId, `${previousHostName} passed host to ${newHostName}`);
+      return {};
+    });
+
+    handle(socket, 'queue:reorder', (payload) => {
+      need(perSession(socket, 'queue', 30, 10 * SECOND));
+      const body = asObject(payload);
+      const roomId = currentRoomId(socket);
+      const sid = socket.data.sid;
+      const itemId = typeof body.itemId === 'string' ? body.itemId : '';
+      const toIndex = Number(body.toIndex);
+      if (!itemId || !Number.isFinite(toIndex)) throw new ClientError('bad_input');
+      store.reorderQueue({ roomId, sid, itemId, toIndex });
+      return {};
+    });
+
     handle(socket, 'room:invite:rotate', () => {
       need(perSession(socket, 'rotate', 10, HOUR));
       const roomId = currentRoomId(socket);
@@ -571,6 +722,7 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
         need(perSession(socket, 'ended', 10, 10 * SECOND));
       }
 
+      const { member: ctrlMember } = store.requireMember(roomId, sid);
       store.control({
         roomId,
         sid,
@@ -578,6 +730,7 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
         position: body.position,
         videoId: body.videoId,
       });
+      if (body.action === 'skip') emitActivity(roomId, `${ctrlMember.name} skipped`);
       return {};
     });
 
