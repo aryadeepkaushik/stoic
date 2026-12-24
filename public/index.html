@@ -15,6 +15,13 @@
   <meta name="twitter:image" content="/stoic-wordmark.png">
   <meta name="theme-color" content="#0b0d14">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.json">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="preconnect" href="https://i.ytimg.com" crossorigin>
+  <link rel="preconnect" href="https://www.youtube.com">
+  <link rel="dns-prefetch" href="https://i.ytimg.com">
+  <link rel="dns-prefetch" href="https://www.youtube.com">
   <link rel="stylesheet" href="/style.css">
   <script src="/socket.io/socket.io.js" defer></script>
   <script src="/app.js" defer></script>
@@ -88,6 +95,7 @@
     </div>
   </header>
 
+  <div id="reconnect-pill" class="reconnect-pill" role="status" aria-live="polite" hidden><span class="reconnect-dot" aria-hidden="true"></span><span>Reconnecting…</span></div>
   <main id="main" tabindex="-1">
     <noscript>
       <div class="wrap">
@@ -215,6 +223,7 @@
             <h1 id="room-title">Listening room</h1>
             <div class="room-meta-row">
               <p id="room-sub" class="room-sub">Private and invite-only</p>
+              <span id="together-pill" class="together-pill" hidden><span class="together-dot" aria-hidden="true"></span><span id="together-text">Listening together</span></span>
               <div id="listener-avatars" class="listener-avatars" aria-label="Listeners in this room"></div>
             </div>
           </div>
@@ -260,6 +269,7 @@
               <div id="progress-track" class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
                 <div id="progress-fill" class="progress-fill"></div>
                 <div id="progress-knob" class="progress-knob" aria-hidden="true"></div>
+                <div id="reaction-pins" class="reaction-pins" aria-hidden="true"></div>
                 <div id="progress-tip" class="progress-tip" aria-hidden="true">0:00</div>
               </div>
               <span id="time-total" class="time-code">0:00</span>
@@ -282,6 +292,14 @@
               </div>
             </div>
 
+            <div id="up-next" class="up-next" hidden>
+              <img id="up-next-thumb" class="up-next-thumb" alt="" decoding="async">
+              <div class="up-next-text">
+                <span class="up-next-label">Up next</span>
+                <span id="up-next-title" class="up-next-title"></span>
+              </div>
+              <button id="up-next-skip" class="btn btn-quiet btn-sm" type="button">Play</button>
+            </div>
             <p id="sync" class="sync" role="status">Nothing to sync yet.</p>
 
             <div class="transport" role="group" aria-label="Room playback">
@@ -301,13 +319,23 @@
                 <svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-skip"/></svg>
                 <span id="vote-skip-label">Vote skip (0/2)</span>
               </button>
+              <button id="loop-btn" class="btn btn-secondary" type="button" title="Loop mode: Off" aria-label="Loop mode: Off">
+                <span id="loop-label">Loop: Off</span>
+              </button>
+              <button id="share-card-btn" class="btn btn-secondary" type="button" title="Save story card PNG" aria-label="Share Now Playing card" disabled>
+                <span>Card</span>
+              </button>
+              <div class="vol-control" aria-label="Volume">
+                <button id="mute-btn" class="btn btn-quiet btn-sm" type="button" aria-label="Mute">Vol</button>
+                <input id="vol-slider" class="vol-slider" type="range" min="0" max="100" value="100" aria-label="Volume level">
+              </div>
               <button id="resync-btn" class="btn btn-secondary" type="button" disabled>
                 <svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-sync"/></svg>
                 <span>Resync</span>
               </button>
             </div>
             <p id="control-note" class="control-note"></p>
-            <p class="shortcuts-hint" aria-hidden="true"><kbd>Space</kbd> play/pause · <kbd>N</kbd> skip · <kbd>/</kbd> search</p>
+            <p class="shortcuts-hint" aria-hidden="true"><kbd>Space</kbd> play/pause · <kbd>N</kbd> skip · <kbd>/</kbd> search · <kbd>M</kbd> mute · <kbd>⌘K</kbd> commands</p>
           </div>
 
           <aside class="rail" aria-label="Queue, chat, and people">
@@ -321,6 +349,13 @@
               <button id="tab-people" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-people" tabindex="-1">
                 People <span id="people-count" class="count">0</span>
               </button>
+              <button id="tab-history" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-history" tabindex="-1">
+                History <span id="history-count" class="count">0</span>
+              </button>
+              <button id="tab-lyrics" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-lyrics" tabindex="-1">
+                Lyrics
+              </button>
+              <span class="tabs-indicator" aria-hidden="true"></span>
             </div>
 
             <section id="panel-queue" class="panel" role="tabpanel" aria-labelledby="tab-queue">
@@ -375,6 +410,20 @@
               <ul id="members" class="members" aria-label="People in this room"></ul>
               <p id="people-status" class="hint" role="status"></p>
             </section>
+
+            <section id="panel-history" class="panel" role="tabpanel" aria-labelledby="tab-history" hidden>
+              <div class="queue-tools">
+                <p class="hint">Played this session</p>
+                <button id="history-export-btn" class="btn btn-quiet btn-sm" type="button">Export</button>
+              </div>
+              <ol id="history-list" class="history-list" aria-label="Recently played tracks"></ol>
+              <p id="history-empty" class="empty">Nothing played yet.</p>
+            </section>
+
+            <section id="panel-lyrics" class="panel" role="tabpanel" aria-labelledby="tab-lyrics" hidden>
+              <p id="lyrics-status" class="hint" role="status">Play a track to load synced lyrics.</p>
+              <div id="lyrics-body" class="lyrics-body" aria-label="Synced lyrics"></div>
+            </section>
           </aside>
         </div>
       </div>
@@ -394,6 +443,7 @@
           <span>Copy link</span>
         </button>
       </div>
+      <div id="invite-qr-wrap" class="invite-qr-wrap"><div id="invite-qr" class="invite-qr" aria-label="QR code for invite link"></div><p class="hint">Scan to join on your phone</p></div>
       <p id="invite-expiry" class="hint"></p>
       <p id="invite-status" class="hint" role="status"></p>
       <div class="dialog-actions">
@@ -408,6 +458,25 @@
     <form method="dialog" class="dialog-body">
       <h2 id="settings-title">Room settings</h2>
       <p class="hint">Only the host can change these settings.</p>
+      <div class="field">
+        <label>Room vibe</label>
+        <div class="vibe-pills" role="group" aria-label="Room vibe preset">
+          <button class="btn btn-secondary btn-sm vibe-pill" type="button" data-vibe="default">Default</button>
+          <button class="btn btn-secondary btn-sm vibe-pill" type="button" data-vibe="late">Late Night</button>
+          <button class="btn btn-secondary btn-sm vibe-pill" type="button" data-vibe="focus">Focus</button>
+          <button class="btn btn-secondary btn-sm vibe-pill" type="button" data-vibe="pregame">Pre-game</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Sleep timer <span id="sleep-status" class="hint"></span></label>
+        <div class="sleep-pills" role="group" aria-label="Sleep timer">
+          <button class="btn btn-secondary btn-sm sleep-pill is-active" type="button" data-sleep="off">Off</button>
+          <button class="btn btn-secondary btn-sm sleep-pill" type="button" data-sleep="15">15m</button>
+          <button class="btn btn-secondary btn-sm sleep-pill" type="button" data-sleep="30">30m</button>
+          <button class="btn btn-secondary btn-sm sleep-pill" type="button" data-sleep="60">1h</button>
+          <button class="btn btn-secondary btn-sm sleep-pill" type="button" data-sleep="track">End of song</button>
+        </div>
+      </div>
       <div class="field">
         <label for="set-room-name">Room name</label>
         <input id="set-room-name" type="text" maxlength="50" autocomplete="off" placeholder="Listening room">
@@ -439,6 +508,24 @@
       </p>
     </div>
   </footer>
+    <!-- Command palette (Cmd/Ctrl+K) -->
+  <dialog id="cmd-dialog" class="dialog cmd-dialog" aria-label="Command palette">
+    <div class="cmd-body">
+      <input id="cmd-input" class="cmd-input" type="text" autocomplete="off" spellcheck="false" placeholder="Type a command or search a song…">
+      <ul id="cmd-list" class="cmd-list" role="listbox" aria-label="Commands"></ul>
+    </div>
+  </dialog>
+
+  <!-- Mobile sticky mini-player -->
+  <div id="mobile-mini" class="mobile-mini" hidden>
+    <img id="mini-thumb" class="mini-thumb" alt="" decoding="async">
+    <div class="mini-text">
+      <span id="mini-title" class="mini-title">Nothing playing</span>
+    </div>
+    <button id="mini-play" class="btn btn-quiet btn-sm" type="button" aria-label="Play or pause">Play</button>
+    <button id="mini-skip" class="btn btn-quiet btn-sm" type="button" aria-label="Skip track">Skip</button>
+  </div>
+
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>
