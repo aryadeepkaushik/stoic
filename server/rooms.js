@@ -286,6 +286,33 @@ function createRoomStore({ now = Date.now, limits = {} } = {}) {
     emitChange(room);
   }
 
+  function transferHost({ roomId, sid, memberId }) {
+    const { room, member } = requireHost(roomId, sid);
+    const target = Array.from(room.members.values()).find((m) => m.memberId === memberId);
+    if (!target) throw new RoomError('not_found');
+    if (target.memberId === member.memberId) throw new RoomError('bad_input');
+    const previousHostName = member.name;
+    room.hostId = target.memberId;
+    room.skipVotes.delete(target.sid);
+    touch(room);
+    emitChange(room);
+    return { previousHostName, newHostName: target.name };
+  }
+
+  function reorderQueue({ roomId, sid, itemId, toIndex }) {
+    const { room, member } = requireMember(roomId, sid);
+    if (room.hostOnlyControl && !isHost(room, member)) throw new RoomError('not_host');
+    const fromIndex = room.queue.findIndex((q) => q.id === itemId);
+    if (fromIndex < 1) throw new RoomError('bad_input');
+    const clampedTo = Math.max(1, Math.min(room.queue.length - 1, Math.trunc(Number(toIndex))));
+    if (!Number.isFinite(clampedTo) || clampedTo === fromIndex) return room.queue;
+    const [moved] = room.queue.splice(fromIndex, 1);
+    room.queue.splice(clampedTo, 0, moved);
+    touch(room);
+    emitChange(room);
+    return room.queue;
+  }
+
   function rotateInvite({ roomId, sid }) {
     const { room } = requireHost(roomId, sid);
     touch(room);
@@ -310,7 +337,7 @@ function createRoomStore({ now = Date.now, limits = {} } = {}) {
     if (room.queue.length === 0) {
       room.state = { videoId, playing: false, position: 0, updatedAt: now() };
       room.queue.push(item);
-    } else if (playNext) {
+    } else if (playNext && (!room.hostOnlyControl || isHost(room, member))) {
       room.queue.splice(1, 0, item);
     } else {
       room.queue.push(item);
@@ -544,11 +571,13 @@ function createRoomStore({ now = Date.now, limits = {} } = {}) {
     markOffline,
     leave,
     kick,
+    transferHost,
     setSettings,
     rotateInvite,
     addToQueue,
     removeFromQueue,
     moveInQueue,
+    reorderQueue,
     voteSkip,
     control,
     addChat,
