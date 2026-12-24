@@ -4,13 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!--
-    Before publishing:
-    1. Replace [DATE], [PROVIDER NAME], [EMAIL], and [AGE].
-    2. Have a qualified person review this notice, including the [LEGAL REVIEW] items.
-    3. Remove the "Draft for legal review" line.
-    4. Keep privacy.md in step with this page.
-    5. If a server limit changes (name length, chat history, invite lifetime,
-       session or room timeouts), update the matching sentence here.
+    Keep privacy.md in step with this page. If a server limit or a third-party
+    service changes, update the matching text here.
   -->
   <title>Privacy notice · Stoic</title>
   <meta name="description" content="What Stoic stores, where it is kept, and how YouTube and Google are involved.">
@@ -37,9 +32,12 @@
     <div class="wrap">
       <article class="prose">
         <h1>Privacy notice</h1>
-        <p class="draft">Draft for legal review. Last updated [DATE].</p>
+        <p>Last updated 24 December 2026.</p>
 
-        <p>This notice explains what Stoic stores when you use it. Stoic is operated by [PROVIDER NAME]. For questions about this notice, contact [EMAIL].</p>
+        <p>This notice explains what Stoic handles when you use it.</p>
+
+        <h2>Who runs Stoic</h2>
+        <p>Stoic is built and run by Aryadeep Kaushik. For privacy questions or complaints, contact <a href="mailto:aryadeepkaushik2007@gmail.com">aryadeepkaushik2007@gmail.com</a>.</p>
 
         <h2>What Stoic stores</h2>
         <ul>
@@ -55,17 +53,20 @@
           <li><strong>Removed people.</strong> When the host removes someone, Stoic keeps that person’s session identifier with the room so they cannot rejoin with the same session. That record is deleted when the room closes.</li>
           <li><strong>Rate-limit counters.</strong> Short-term counts of requests per IP address and per session, used to stop abuse. They are held in memory and reset on a timer.</li>
           <li><strong>Error logs.</strong> The server logs only the name of an error and where it happened. It does not log names, chat messages, invite links, or video links.</li>
-          <li><strong>Browser session storage.</strong> Your browser keeps the identifier of the room you are in, and nothing else, until you close the tab or leave the room.</li>
+          <li><strong>Browser storage.</strong> Your browser keeps the identifier of your current room until you close the tab or leave. It also remembers your colour theme, volume, room vibe, autoplay and loop settings until you clear site data, and may keep a cached copy of the app’s files.</li>
         </ul>
 
         <h2>Where data is kept</h2>
         <p>Stoic keeps rooms, sessions, chat, and invites in the server’s memory. It does not use a database. If the server restarts, all rooms, sessions, chat messages, and invites are removed.</p>
-        <p>Your hosting provider may keep standard server logs, which can include IP addresses and request times. [LEGAL REVIEW: confirm the provider, the countries where data is processed, and how long logs are kept.]</p>
+        <p>The hosting provider may keep standard server logs, which can include IP addresses, request paths, times and browser details. These can include song searches and lyrics lookups, and the provider’s own retention rules apply.</p>
 
         <h2>YouTube and Google</h2>
         <p>Stoic plays videos only through YouTube’s official embedded player. Your browser loads that player directly from YouTube. YouTube and Google may set cookies and process data, such as your IP address and how you use the player, under their own policies. See the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy<span class="sr-only"> (opens in a new tab)</span></a> and the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">YouTube Terms of Service<span class="sr-only"> (opens in a new tab)</span></a>.</p>
-        <p>Stoic does not download, store, cache, or re-host video or audio. It uses YouTube’s standard embed address, not the privacy-enhanced one. Whether a reduced-tracking option would apply has not been checked. [LEGAL REVIEW]</p>
+        <p>Stoic uses YouTube API Services. It does not download, store, cache, or re-host video or audio. Your browser also loads video thumbnails directly from YouTube’s image server.</p>
         <p>If the server is set up with a YouTube Data API key, the server sends search requests and video checks to Google. Your browser does not send these requests. Stoic makes these requests only to YouTube’s own API addresses, and it never fetches links that you submit.</p>
+
+        <h2>Lyrics</h2>
+        <p>When a track plays, Stoic’s server sends the song title and, where known, the artist name to <a href="https://lrclib.net" target="_blank" rel="noopener noreferrer">LRCLIB<span class="sr-only"> (opens in a new tab)</span></a> to find lyrics. If that finds nothing, it may also ask lyrics.ovh. Your display name, session identifier and chat messages are not sent.</p>
 
         <h2>What Stoic does not do</h2>
         <ul>
@@ -78,23 +79,24 @@
         <h2>Who receives data</h2>
         <ul>
           <li><strong>Google and YouTube</strong>, through the embedded player in your browser, and through the server’s API requests when a key is configured.</li>
-          <li><strong>The hosting provider</strong> that runs the server. [PROVIDER NAME] and [LEGAL REVIEW: list any other processors and countries.]</li>
+          <li><strong>The hosting provider</strong> that runs the server.</li>
+          <li><strong>LRCLIB and lyrics.ovh</strong>, which receive song titles and artist names for lyrics.</li>
           <li><strong>Other people in the same room</strong>, who can see your display name, your chat messages, the queue items you add, and whether you are online.</li>
         </ul>
 
         <h2>Your choices</h2>
         <ul>
-          <li>You can leave a room at any time.</li>
+          <li>You can leave a room at any time. If the host leaves, the room closes. Messages and queue items you added can stay in an open room after you leave.</li>
           <li>Clearing your cookies ends your session. Stoic keeps no account that you could delete.</li>
           <li>Using a private browsing window starts a new session each time.</li>
-          <li>To ask about your data, contact [EMAIL].</li>
+          <li>To ask about your data, contact <a href="mailto:aryadeepkaushik2007@gmail.com">aryadeepkaushik2007@gmail.com</a>.</li>
         </ul>
 
         <h2>Children</h2>
-        <p>Stoic is not intended for anyone under [AGE]. YouTube’s own age rules also apply to the videos you play. [LEGAL REVIEW]</p>
+        <p>Stoic is not intended for anyone under 18. YouTube’s own age rules also apply to the videos you play.</p>
 
         <h2>Changes to this notice</h2>
-        <p>If this notice changes, the date at the top will change too. Material changes will be described in the app or on this page before they take effect. [LEGAL REVIEW: confirm the notice-of-change process.]</p>
+        <p>If this notice changes, the date at the top will change too.</p>
       </article>
     </div>
   </main>
