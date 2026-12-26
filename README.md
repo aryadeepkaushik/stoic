@@ -13,6 +13,8 @@
   <img src="https://img.shields.io/badge/YouTube-Official_Embed-02071d?style=flat-square&logo=youtube&logoColor=6bcbf7" alt="YouTube official embed" />
 </p>
  
+<p><a href="https://stoic-gvok.onrender.com/"><strong>▶ Try the live app</strong></a></p>
+
 <p>
   <a href="#how-it-works">How it works</a> ·
   <a href="#features">Features</a> ·
@@ -32,7 +34,7 @@
  
 1. **Create** a room.
 2. **Share** the invite link. It lasts 24 hours.
-3. **Listen** together. Everyone hears the same moment of the same video.
+3. **Listen** together. Everyone plays the same video in their own YouTube player. Sync is approximate, so press **Resync** if the timing drifts.
  
 Each room holds up to **10 people**. Rooms exist only in server memory, so they are gone once the server restarts.
  
@@ -43,15 +45,19 @@ Each room holds up to **10 people**. Rooms exist only in server memory, so they 
 - Search as you type, with results sorted by view count
 - Queue controls: play now, play next, add to queue, reorder and remove
 - Optional autoplay radio that shuffles related songs when the queue is empty
+- Sleep timer (15 min, 30 min, 1 hour or end of song)
+- Export the playlist
  
 **Together**
 - Live chat (last 50 messages)
 - Floating emoji reactions: 🔥 ❤️ 👏 💯
 - Optional host-only playback, where guests can vote to skip
+- Join from a phone by scanning a QR code
+- Name your room and pick a vibe: Default, Late Night, Focus or Pre-game
  
 **Privacy and safety**
 - Invite-only rooms that the host can lock
-- Invite links expire after 24 hours and are stored as SHA-256 hashes
+- Invite links expire after 24 hours, are stored as SHA-256 hashes and can be replaced by the host at any time
 - A blurred thumbnail backdrop changes with each track (just for the mood)
  
 ## Quick start
@@ -68,23 +74,32 @@ Each room holds up to **10 people**. Rooms exist only in server memory, so they 
 </details>
  
 ```bash
-# 1. Get the code (replace <your-username>)
-git clone https://github.com/<your-username>/stoic.git
+# 1. Get the code
+git clone https://github.com/aryadeepkaushik/stoic.git
 cd stoic
  
 # 2. Install dependencies
 npm install
  
-# 3. Create your settings file, then add your API key to it
-cp .env.example .env
- 
+# 3. Set your API key (macOS / Linux)
+export YOUTUBE_API_KEY="your_api_key_here"
+
 # 4. Start the server
-npm run dev
+npm start
 ```
- 
+
+On Windows PowerShell:
+
+```powershell
+$env:YOUTUBE_API_KEY = "your_api_key_here"
+npm.cmd start
+```
+
 Then open **http://localhost:3000**.
  
-### Settings (`.env`)
+### Settings
+
+Set these as environment variables. The app does **not** load `.env` automatically; `.env.example` lists the available values.
  
 | Variable | Description | Example |
 | --- | --- | --- |
@@ -92,6 +107,14 @@ Then open **http://localhost:3000**.
 | `PORT` | Port the server runs on | `3000` |
 | `ALLOWED_ORIGINS` | Web address allowed to connect | `http://localhost:3000` |
  
+## Tests
+
+```bash
+npm test
+```
+
+The tests cover rooms, the server and YouTube link handling.
+
 ## Keyboard shortcuts
  
 | Key | Action |
@@ -127,14 +150,21 @@ stoic/
 │   ├── privacy.html        # Privacy notice
 │   ├── style.css           # Design and animations
 │   ├── app.js              # Sync, YouTube player and search
+│   ├── effects.js          # Visual effects
+│   ├── live.js             # Live interface features
+│   ├── theme.js            # Theme handling
+│   ├── sw.js               # Service worker
+│   ├── manifest.json       # Web app manifest
+│   ├── vendor/             # GSAP, ScrollTrigger, Lenis, Three.js, Vanta
 │   ├── favicon.svg         # Favicon
-│   └── stoic-wordmark.svg  # Logo
+│   └── stoic-wordmark.png  # Logo
 ├── server/                 # Backend
 │   ├── index.js            # Express, security headers and Socket.IO
 │   ├── rooms.js            # Rooms, queue and skip votes
 │   ├── youtube.js          # YouTube search
 │   ├── sessions.js         # HttpOnly session store
 │   └── limits.js           # Rate limiter
+├── test/                   # Automated tests
 ├── .env.example
 ├── package.json
 └── README.md
