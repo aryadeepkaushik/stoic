@@ -1,7 +1,7 @@
 'use strict';
 
-const CACHE_NAME = 'stoic-shell-v2';
-const SHELL_ASSETS = ['/', '/style.css', '/app.js', '/theme.js', '/favicon.svg', '/manifest.json'];
+const CACHE_NAME = 'stoic-shell-v6';
+const SHELL_ASSETS = ['/', '/style.css', '/app.js', '/theme.js', '/effects.js', '/live.js', '/favicon.svg', '/manifest.json'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

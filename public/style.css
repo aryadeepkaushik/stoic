@@ -3300,3 +3300,30 @@ body[data-vibe="pregame"] .ambient-bg {
   background: oklch(100% 0 0 / 0.12);
   color: var(--color-ink);
 }
+/* Vanta draws in its own layer, out of the hero's grid */
+.hero { position: relative; isolation: isolate; }
+.hero > .hero-bg { position: absolute !important; inset: 0; z-index: -1; opacity: 0.45; pointer-events: none; }
+
+/* Motion extras */
+.steps-line { height: 2px; margin-bottom: 1rem; background: var(--color-ink-2); transform-origin: left; }
+.sync-demo { display: grid; gap: 8px; max-width: 320px; margin-top: 1.5rem; }
+.sync-demo i { display: block; height: 4px; background: var(--color-paper-3); overflow: hidden; }
+.sync-demo b { display: block; height: 100%; background: var(--color-ink); transform-origin: left; }
+@media (prefers-reduced-motion: no-preference) {
+  .sync-demo b { animation: sync-fill 4s linear infinite; }
+  .btn:active { transform: scale(0.96); }
+  .dialog[open] { animation: pop-in 0.22s ease-out; }
+  .dialog[open] .invite-qr-wrap { animation: fade-in 0.3s 0.2s ease-out backwards; }
+  body, .panel { transition: background-color 0.4s, border-color 0.4s; }
+}
+@keyframes sync-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes pop-in { from { opacity: 0; transform: scale(0.95); } }
+@keyframes fade-in { from { opacity: 0; } }
+
+/* Still backdrop on every page. It never moves and sits behind all content. */
+html::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, oklch(30% 0.07 264 / 0.18) 30% 52%, transparent 52%),
+    linear-gradient(245deg, transparent 45%, oklch(30% 0.07 264 / 0.12) 45% 70%, transparent 70%); }
+.hero .hero-text p, .hero .hero-accent { color: var(--color-ink-2); opacity: 1; }
+#queue li.current { box-shadow: inset 3px 0 0 var(--color-ink); background: var(--color-paper-3); }
+.btn { transition-duration: 0.2s; }

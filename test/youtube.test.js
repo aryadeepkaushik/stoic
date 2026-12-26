@@ -170,10 +170,11 @@ test('search drops malformed items, keeps markup as plain text, and serves repea
   const yt = createYouTubeService({ apiKey: 'k', fetchImpl });
 
   const first = await yt.search('Lofi Music');
-  assert.deepEqual(first, [{ videoId: ID, title: markup, channel: '<b>Chan</b>' }]);
+  assert.deepEqual(first, [{ videoId: ID, title: markup, channel: '<b>Chan</b>', durationSec: 0, viewCount: 0 }]);
 
+  const made = calls.length; // search plus the details lookup
   await yt.search('lofi music');
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, made);
 
   const url = new URL(calls[0].url);
   assert.equal(url.origin + url.pathname, SEARCH_ENDPOINT);

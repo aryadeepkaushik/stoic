@@ -202,6 +202,11 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
     (req, res) => {
       let sid = sessions.fromCookieHeader(req.headers.cookie);
       if (!sid || !sessions.isValid(sid)) {
+        // Stops one address from filling the session store.
+        if (!limiter.take(`newsid:${req.ip}`, 200, HOUR)) {
+          res.status(429).json({ error: 'rate_limited' });
+          return;
+        }
         sid = sessions.create();
         if (!sid) {
           res.status(503).json({ error: 'busy' });
@@ -627,7 +632,8 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
           notify(other, 'removed', { disconnect: false });
         }
       }
-      return {};
+      // A removed person could return with a new session, so the old link stops working.
+      return { invite: store.rotateInvite({ roomId, sid }) };
     });
 
     handle(socket, 'host:transfer', (payload) => {
@@ -682,6 +688,7 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
         videoId: info.videoId,
         title: info.title,
         playNext: body.playNext === true,
+        playNow: body.playNow === true,
       });
       return { item };
     });

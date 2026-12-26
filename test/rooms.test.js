@@ -179,8 +179,7 @@ test('names are cleaned, and chat is capped at 50 messages of up to 500 characte
   const longName = store.snapshot(store.get(long.roomId), 'host-2').members[0].name;
   assert.equal(longName.length, 40);
 
-  const blank = hostRoom(store, 'host-3', '10.0.0.3', '   ');
-  assert.equal(store.snapshot(store.get(blank.roomId), 'host-3').members[0].name, 'Guest');
+  assert.throws(() => hostRoom(store, 'host-3', '10.0.0.3', '   '), /name_required/);
 
   for (let i = 0; i < 60; i++) {
     store.addChat({ roomId, sid: 'host-sid', text: `m${i}` });
@@ -279,4 +278,13 @@ test('random tokens are base64url strings of the expected length', () => {
   const token = randomToken(32);
   assert.match(token, /^[A-Za-z0-9_-]{43}$/);
   assert.notEqual(randomToken(32), token);
+});
+test('playNow jumps to the song and keeps the rest of the queue', () => {
+  const { store } = makeStore();
+  const { roomId } = hostRoom(store, 'host-sid', '10.0.0.1', 'Ann');
+  const add = (videoId, extra) => store.addToQueue({ roomId, sid: 'host-sid', videoId, title: videoId, ...extra });
+  add('aaaaaaaaaaa');
+  add('bbbbbbbbbbb');
+  add('ccccccccccc', { playNow: true });
+  assert.deepEqual(store.get(roomId).queue.map((i) => i.videoId), ['ccccccccccc', 'bbbbbbbbbbb']);
 });

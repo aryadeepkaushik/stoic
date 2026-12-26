@@ -8,11 +8,11 @@
   <meta property="og:title" content="Stoic · Same track. Same second.">
   <meta property="og:description" content="Private, invite-only listening rooms synced with YouTube. No accounts, nothing left behind.">
   <meta property="og:type" content="website">
-  <meta property="og:image" content="/stoic-wordmark.png">
+  <meta property="og:image" content="https://stoic-gvok.onrender.com/stoic-wordmark.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Stoic · Same track. Same second.">
   <meta name="twitter:description" content="Private, invite-only listening rooms synced with YouTube.">
-  <meta name="twitter:image" content="/stoic-wordmark.png">
+  <meta name="twitter:image" content="https://stoic-gvok.onrender.com/stoic-wordmark.png">
   <meta name="theme-color" content="#0b0d14">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="/manifest.json">
@@ -22,9 +22,17 @@
   <link rel="preconnect" href="https://www.youtube.com">
   <link rel="dns-prefetch" href="https://i.ytimg.com">
   <link rel="dns-prefetch" href="https://www.youtube.com">
+  <script src="/theme.js"></script>
   <link rel="stylesheet" href="/style.css">
   <script src="/socket.io/socket.io.js" defer></script>
   <script src="/app.js" defer></script>
+  <script src="/vendor/gsap.min.js" defer></script>
+  <script src="/vendor/ScrollTrigger.min.js" defer></script>
+  <script src="/vendor/lenis.min.js" defer></script>
+  <script src="/vendor/three.min.js" defer></script>
+  <script src="/vendor/vanta.waves.min.js" defer></script>
+  <script src="/effects.js" defer></script>
+  <script src="/live.js" defer></script>
   <script src="https://www.youtube.com/iframe_api" defer></script>
 </head>
 <body>
@@ -391,7 +399,7 @@
                 <button id="export-btn" class="btn btn-quiet btn-sm" type="button">Export playlist</button>
               </div>
               <ol id="queue" class="queue" aria-label="Queue"></ol>
-              <p id="queue-empty" class="empty">Nothing queued yet.</p>
+              <p id="queue-empty" class="empty">Nothing queued yet. Search for a song or paste a YouTube link.</p>
             </section>
 
             <section id="panel-chat" class="panel" role="tabpanel" aria-labelledby="tab-chat" hidden>

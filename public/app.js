@@ -1230,6 +1230,22 @@
 
   // Command palette (Cmd/Ctrl+K)
   let cmdActiveIndex = 0;
+  function applyTheme(name) {
+    const valid = ['ice', 'amber', 'violet', 'emerald'].includes(name) ? name : 'ice';
+    if (valid === 'ice') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.dataset.theme = valid;
+    for (const sw of document.querySelectorAll('.swatch')) {
+      sw.classList.toggle('is-active', sw.dataset.theme === valid);
+    }
+    try { localStorage.setItem('stoic-theme', valid); } catch {}
+  }
+
+  if (!/Mac|iPhone|iPad/.test(navigator.userAgent)) {
+    for (const key of document.querySelectorAll('.shortcuts-hint kbd')) {
+      if (key.textContent === '⌘K') key.textContent = 'Ctrl K';
+    }
+  }
+
   function getCommands(query) {
     const q = String(query || '').trim();
     const ql = q.toLowerCase();
@@ -2342,7 +2358,7 @@
       if (seq !== S.searchSeq) return;
       const list = Array.isArray(results) ? results : [];
       S.searchCache.set(key, list);
-      if (S.searchCache.size > 40) {
+      if (S.searchCache.size > 50) {
         const firstKey = S.searchCache.keys().next().value;
         S.searchCache.delete(firstKey);
       }
@@ -2450,6 +2466,7 @@
     const mode = button.dataset.action || 'play';
     const wasEmpty = S.queue.length === 0;
     const queueLenBefore = S.queue.length;
+    const playNow = canControl() && mode === 'play';
     const shouldPlayNow = canControl() && (wasEmpty || mode === 'play');
     if (shouldPlayNow) {
       S.listening = true;
@@ -2464,14 +2481,10 @@
       }
     }
     try {
-      await emit('queue:add', { input: videoId, playNext: mode === 'next' });
+      await emit('queue:add', { input: videoId, playNext: mode === 'next', playNow });
       $('results').hidden = true;
       $('add-input').value = '';
       if (shouldPlayNow) {
-        // Advance past any already-queued songs so the selected track starts immediately.
-        for (let i = 0; i < queueLenBefore; i++) {
-          await sendControl('skip', { position: 0 });
-        }
         await sendControl('play', { position: 0 });
         setStatus('add-status', `Playing “${title}”.`);
       } else if (mode === 'next' && queueLenBefore > 0) {
@@ -2697,8 +2710,11 @@
     const member = S.members.find((m) => m.memberId === memberId);
     if (!member || !window.confirm(KICK_CONFIRM)) return;
     try {
-      await emit('room:kick', { memberId });
-      setStatus('people-status', `${member.name} was removed.`);
+      const ack = await emit('room:kick', { memberId });
+      S.inviteToken = ack.invite.token;
+      S.inviteExpiresAt = ack.invite.expiresAt;
+      renderInvite();
+      setStatus('people-status', `${member.name} was removed. The old invite link no longer works.`);
     } catch (err) {
       setStatus('people-status', errorText(err));
     }
@@ -2809,15 +2825,6 @@
     });
     $('chat-form').addEventListener('submit', onChat);
     // 4-color accent theme switcher
-    function applyTheme(name) {
-      const valid = ['ice', 'amber', 'violet', 'emerald'].includes(name) ? name : 'ice';
-      if (valid === 'ice') document.documentElement.removeAttribute('data-theme');
-      else document.documentElement.dataset.theme = valid;
-      for (const sw of document.querySelectorAll('.swatch')) {
-        sw.classList.toggle('is-active', sw.dataset.theme === valid);
-      }
-      try { localStorage.setItem('stoic-theme', valid); } catch {}
-    }
     try { applyTheme(localStorage.getItem('stoic-theme') || 'ice'); } catch { applyTheme('ice'); }
     for (const sw of document.querySelectorAll('.swatch')) {
       sw.addEventListener('click', () => applyTheme(sw.dataset.theme));

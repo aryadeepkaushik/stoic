@@ -235,7 +235,10 @@ test('kicked members lose access on their open socket and cannot rejoin', async 
     assert.equal(add.error, 'not_member');
 
     const rejoin = await call(guest.socket, 'room:join', { inviteToken: room.token, name: 'Guest' });
-    assert.equal(rejoin.error, 'banned');
+    assert.equal(rejoin.error, 'invite_invalid');
+
+    const again = await call(guest.socket, 'room:join', { inviteToken: removed.invite.token, name: 'Guest' });
+    assert.equal(again.error, 'banned');
   });
 });
 
@@ -345,32 +348,32 @@ test('bursts of chat are rate limited', async () => {
 
 test('search requires a session, rejects forged cookies, and returns plain data', async () => {
   await withServer({}, async (app) => {
-    const noSession = await fetch(`${app.base}/api/search?q=lofi`);
+    const noSession = await fetch(`${app.base}/api/search?q=lofi`, { headers: { 'X-Stoic': '1' } });
     assert.equal(noSession.status, 401);
     assert.deepEqual(await noSession.json(), { error: 'no_session' });
 
     const forged = await fetch(`${app.base}/api/search?q=lofi`, {
-      headers: { Cookie: `stoic_sid=${FORGED_SID}` },
+      headers: { 'X-Stoic': '1', Cookie: `stoic_sid=${FORGED_SID}` },
     });
     assert.equal(forged.status, 401);
     await forged.text();
 
     const sid = app.sessions.create();
     const ok = await fetch(`${app.base}/api/search?q=lofi`, {
-      headers: { Cookie: `stoic_sid=${sid}` },
+      headers: { 'X-Stoic': '1', Cookie: `stoic_sid=${sid}` },
     });
     assert.equal(ok.status, 200);
     assert.equal(ok.headers.get('cache-control'), 'no-store');
-    assert.deepEqual(await ok.json(), [{ videoId: ID, title: SEARCH_TITLE, channel: 'Channel' }]);
+    assert.deepEqual(await ok.json(), [{ videoId: ID, title: SEARCH_TITLE, channel: 'Channel', durationSec: 0, viewCount: 0 }]);
 
     const tooShort = await fetch(`${app.base}/api/search?q=a`, {
-      headers: { Cookie: `stoic_sid=${sid}` },
+      headers: { 'X-Stoic': '1', Cookie: `stoic_sid=${sid}` },
     });
     assert.equal(tooShort.status, 400);
     await tooShort.text();
 
     const tooLong = await fetch(`${app.base}/api/search?q=${'a'.repeat(201)}`, {
-      headers: { Cookie: `stoic_sid=${sid}` },
+      headers: { 'X-Stoic': '1', Cookie: `stoic_sid=${sid}` },
     });
     assert.equal(tooLong.status, 400);
     await tooLong.text();
@@ -381,16 +384,16 @@ test('search is rate limited per IP', async () => {
   await withServer({}, async (app) => {
     const sid = app.sessions.create();
     const statuses = [];
-    for (let i = 0; i < 21; i++) {
+    for (let i = 0; i < 11; i++) {
       const res = await fetch(`${app.base}/api/search?q=lofi`, {
-        headers: { Cookie: `stoic_sid=${sid}` },
+        headers: { 'X-Stoic': '1', Cookie: `stoic_sid=${sid}` },
       });
       statuses.push(res.status);
       await res.text();
     }
     assert.equal(statuses[0], 200);
-    assert.equal(statuses[19], 200);
-    assert.equal(statuses[20], 429);
+    assert.equal(statuses[9], 200);
+    assert.equal(statuses[10], 429);
   });
 });
 
@@ -495,5 +498,20 @@ test('logout disconnects the active socket and ends the session', async () => {
     await dropped;
     assert.equal(socket.connected, false);
     await assert.rejects(connectRaw(app, { cookie: `stoic_sid=${sid}` }));
+  });
+});
+test('one address cannot create unlimited sessions', async (t) => {
+  let time = Date.now();
+  t.mock.method(Date, 'now', () => time);
+  await withServer({}, async (app) => {
+    const statuses = [];
+    for (let i = 0; i < 201; i++) {
+      time += 2000; // stays under the per-minute limit
+      const res = await fetch(`${app.base}/api/session`, { method: 'POST', headers: { 'X-Stoic': '1' } });
+      statuses.push(res.status);
+      await res.text();
+    }
+    assert.equal(statuses[199], 200);
+    assert.equal(statuses[200], 429);
   });
 });

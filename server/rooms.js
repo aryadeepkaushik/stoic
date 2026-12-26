@@ -319,7 +319,7 @@ function createRoomStore({ now = Date.now, limits = {} } = {}) {
     return newInvite(room);
   }
 
-  function addToQueue({ roomId, sid, videoId, title, playNext = false }) {
+  function addToQueue({ roomId, sid, videoId, title, playNext = false, playNow = false }) {
     const { room, member } = requireMember(roomId, sid);
     if (typeof videoId !== 'string' || !VIDEO_ID_RE.test(videoId)) {
       throw new RoomError('bad_input');
@@ -337,6 +337,10 @@ function createRoomStore({ now = Date.now, limits = {} } = {}) {
     if (room.queue.length === 0) {
       room.state = { videoId, playing: false, position: 0, updatedAt: now() };
       room.queue.push(item);
+    } else if (playNow && (!room.hostOnlyControl || isHost(room, member))) {
+      // Jump to this song and keep the rest of the queue.
+      room.queue.splice(1, 0, item);
+      advance(room);
     } else if (playNext && (!room.hostOnlyControl || isHost(room, member))) {
       room.queue.splice(1, 0, item);
     } else {
