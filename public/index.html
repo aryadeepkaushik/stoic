@@ -102,6 +102,13 @@
     </defs>
   </svg>
 
+  <!-- Hanging Braided Pull Cord (Gallery Light / Night Mode) -->
+  <button id="gal-pull-cord" class="gal-pull-cord" type="button" aria-label="Pull cord to switch gallery lighting">
+    <span class="gal-pull-rope" aria-hidden="true"></span>
+    <span class="gal-pull-bead" aria-hidden="true"></span>
+    <span id="gal-pull-tip" class="gal-pull-knob" data-tip="Pull for night mode" aria-hidden="true"></span>
+  </button>
+
   <header class="site-head">
     <div class="wrap site-head-inner">
       <a class="brand" href="/">
@@ -112,13 +119,28 @@
         </svg>
         <span>Stoic</span>
       </a>
-      <div class="theme-picker" role="group" aria-label="Accent color theme">
-        <button class="swatch" type="button" data-theme="ice" title="Ice Blue" aria-label="Ice Blue theme"></button>
-        <button class="swatch" type="button" data-theme="amber" title="Amber Gold" aria-label="Amber Gold theme"></button>
-        <button class="swatch" type="button" data-theme="violet" title="Violet Dusk" aria-label="Violet Dusk theme"></button>
-        <button class="swatch" type="button" data-theme="emerald" title="Emerald" aria-label="Emerald theme"></button>
+      <nav class="gal-nav-links" aria-label="Primary">
+        <a href="#view-landing">Home</a>
+        <a href="#gal-doors">Player</a>
+        <a href="#gal-doors">Queue</a>
+        <a href="#gal-doors">Chat</a>
+        <a href="#gal-doors">Lyrics</a>
+        <a href="#gal-story">How it works</a>
+      </nav>
+      <div class="gal-head-right">
+        <div class="gal-time-pill" aria-hidden="true">
+          <span class="gal-dot"></span>
+          <span id="gal-live-clock">Local time —</span>
+        </div>
+        <div class="theme-picker" role="group" aria-label="Accent color theme">
+          <button class="swatch" type="button" data-theme="ice" title="Ice Blue" aria-label="Ice Blue theme"></button>
+          <button class="swatch" type="button" data-theme="amber" title="Amber Gold" aria-label="Amber Gold theme"></button>
+          <button class="swatch" type="button" data-theme="violet" title="Violet Dusk" aria-label="Violet Dusk theme"></button>
+          <button class="swatch" type="button" data-theme="emerald" title="Emerald" aria-label="Emerald theme"></button>
+        </div>
       </div>
     </div>
+    <div id="scroll-progress" class="scroll-progress" aria-hidden="true"></div>
   </header>
 
   <div id="reconnect-pill" class="reconnect-pill" role="status" aria-live="polite" hidden><span class="reconnect-dot" aria-hidden="true"></span><span>Reconnecting…</span></div>
@@ -129,209 +151,241 @@
       </div>
     </noscript>
 
-    <!-- Landing (Modern Flagship Redesign — CSP-safe, wired to app.js) -->
-    <section id="view-landing" class="view" aria-labelledby="landing-title">
-      <div class="hero-backdrop" aria-hidden="true">
-        <div class="aurora aurora-1"></div>
-        <div class="aurora aurora-2"></div>
-        <div class="aurora aurora-3"></div>
-        <div class="dot-grid"></div>
-      </div>
-
-      <div class="wrap hero hero-flagship">
-        <div class="coord-row" aria-hidden="true">
-          <span><span class="coord-dot"></span>01 / Synced Listening Rooms</span>
-          <span class="coord-meta">YouTube IFrame Official · Zero Tracking</span>
-        </div>
-
-        <div class="hero-grid">
-          <div class="hero-text">
-            <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span><span class="shiny-text">Invite-only · Zero accounts · Live</span></p>
-            <h1 id="landing-title">
-              <span class="h-line">Same track.</span>
-              <span class="h-line hero-accent">Same second.</span>
-              <span class="h-line">Zero noise.</span>
-            </h1>
-            <p class="lede">Drop a link. Send the code. Listen together in calm, synchronized rhythm inside YouTube’s official player—no sign-ups, no clutter, nothing left behind.</p>
-            <div class="actions">
-              <button class="btn btn-primary" type="button" data-start="create">Start a room →</button>
-              <button class="btn btn-secondary" type="button" data-start="join">Join with code</button>
-            </div>
-            <ul class="figures hero-specs">
-              <li>
-                <span class="figure-value">24H</span>
-                <span class="figure-label">Invite lifetime</span>
-              </li>
-              <li>
-                <span class="figure-value">10</span>
-                <span class="figure-label">Listeners / room</span>
-              </li>
-              <li>
-                <span class="figure-value">0</span>
-                <span class="figure-label">Accounts needed</span>
-              </li>
-            </ul>
-          </div>
-
-          <!-- Animated Border-Beam Interactive Room Stage -->
-          <div class="stage-beam" aria-label="Interactive preview of a Stoic listening room">
-            <div class="stage-card">
-              <div class="stage-head">
-                <span class="room-id-pill">
-                  <span class="live-dot" aria-hidden="true"></span>
-                  <span>LATE-NIGHT-DRIVE</span>
-                </span>
-                <span class="sync-badge">SYNC ±0.03s</span>
-              </div>
-
-              <div class="stage-tabs" role="tablist" aria-label="Room preview tabs">
-                <button type="button" class="stage-tab is-active" role="tab" aria-selected="true" data-stage-tab="player">Player</button>
-                <button type="button" class="stage-tab" role="tab" aria-selected="false" data-stage-tab="queue">Queue</button>
-                <button type="button" class="stage-tab" role="tab" aria-selected="false" data-stage-tab="chat">Chat</button>
-                <button type="button" class="stage-tab" role="tab" aria-selected="false" data-stage-tab="lyrics">Lyrics</button>
-              </div>
-
-              <div class="stage-body">
-                <div class="stage-pane is-active" data-stage-pane="player">
-                  <div class="viz-stage">
-                    <div class="viz-orb" aria-hidden="true"></div>
-                    <div class="viz-bars" aria-hidden="true">
-                      <span></span><span></span><span></span><span></span>
-                      <span></span><span></span><span></span><span></span>
-                      <span></span><span></span><span></span><span></span>
-                    </div>
-                  </div>
-                  <div class="stage-track-row">
-                    <div class="stage-track">
-                      <span class="stage-track-title">Midnight City (Synced)</span>
-                      <span class="stage-track-meta">Official YouTube embed · 4 listeners live</span>
-                    </div>
-                    <div class="stage-avatars" aria-hidden="true">
-                      <span>A</span><span>D</span><span>M</span><span>+1</span>
-                    </div>
-                  </div>
-                  <div class="stage-bar" aria-hidden="true"><span class="stage-bar-fill"></span></div>
-                  <div class="stage-controls-hint" aria-hidden="true">
-                    <span>01:42</span>
-                    <span>Space · Play/Pause &nbsp; N · Next</span>
-                    <span>04:03</span>
-                  </div>
-                </div>
-
-                <div class="stage-pane" data-stage-pane="queue" hidden>
-                  <div class="stage-list-item is-playing"><span>01</span><strong>Midnight City</strong><em>Now</em></div>
-                  <div class="stage-list-item"><span>02</span><strong>Nightcall</strong><em>Up next</em></div>
-                  <div class="stage-list-item"><span>03</span><strong>After Dark</strong><em>Queued</em></div>
-                  <div class="stage-list-item"><span>04</span><strong>Resonance</strong><em>Queued</em></div>
-                </div>
-
-                <div class="stage-pane" data-stage-pane="chat" hidden>
-                  <div class="stage-msg"><strong>Aria</strong><span>This transition hits every time</span></div>
-                  <div class="stage-msg"><strong>Dev</strong><span>Queued Nightcall next</span></div>
-                  <div class="stage-msg"><strong>Mina</strong><span>Dead in sync on phone too</span></div>
-                  <div class="stage-reactions-row" aria-hidden="true">
-                    <span>🔥 3</span><span>❤️ 4</span><span>👏 2</span><span>💯 1</span>
-                  </div>
-                </div>
-
-                <div class="stage-pane" data-stage-pane="lyrics" hidden>
-                  <p class="stage-lyric">Waiting in a car</p>
-                  <p class="stage-lyric is-now">Waiting for a ride in the dark</p>
-                  <p class="stage-lyric">The night city grows</p>
-                  <p class="stage-lyric">Look at the horizon glow</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Magic UI-style Infinite Marquee Strip -->
-      <div class="marquee-wrap" aria-hidden="true">
-        <div class="marquee-track">
-          <span>Invite-Only Rooms</span><b>•</b>
-          <span>Zero Sign-Ups</span><b>•</b>
-          <span>Official YouTube Embed</span><b>•</b>
-          <span>SHA-256 Invite Links</span><b>•</b>
-          <span>Live Chat &amp; Reactions</span><b>•</b>
-          <span>Host Controls &amp; Skip Votes</span><b>•</b>
-          <span>QR Mobile Join</span><b>•</b>
-          <span>Sleep Timer</span><b>•</b>
-          <span>Autoplay Radio</span><b>•</b>
-          <span>Invite-Only Rooms</span><b>•</b>
-          <span>Zero Sign-Ups</span><b>•</b>
-          <span>Official YouTube Embed</span><b>•</b>
-          <span>SHA-256 Invite Links</span><b>•</b>
-          <span>Live Chat &amp; Reactions</span><b>•</b>
-          <span>Host Controls &amp; Skip Votes</span><b>•</b>
-          <span>QR Mobile Join</span><b>•</b>
-          <span>Sleep Timer</span><b>•</b>
-          <span>Autoplay Radio</span><b>•</b>
-        </div>
-      </div>
-
-      <section class="how" aria-labelledby="how-title">
-        <div class="wrap">
-          <div class="section-head">
-            <span class="section-tag">02 / How it works</span>
-            <h2 id="how-title">Three steps. Built for late nights.</h2>
-          </div>
-          <ol class="steps bento-steps">
-            <li>
-              <span class="step-num">01</span>
-              <h3>Start a room</h3>
-              <p>Spin up a private room in one click. Pick your vibe, name it, and lock controls to host-only whenever you want.</p>
-            </li>
-            <li>
-              <span class="step-num">02</span>
-              <h3>Share the invite</h3>
-              <p>Send the link or flash the QR code. Invites expire in 24 hours, are hashed with SHA-256, and rotate instantly.</p>
-            </li>
-            <li>
-              <span class="step-num">03</span>
-              <h3>Listen in sync</h3>
-              <p>Everyone plays the same video in YouTube’s official embed, with drift checks, vote-to-skip, chat, and one-tap Resync.</p>
-            </li>
-          </ol>
-
-          <div class="feature-bento">
-            <article class="bento-tile bento-wide">
-              <span class="step-num">SYNC ENGINE</span>
-              <h3>Play, pause, seek—everyone moves together.</h3>
-              <p>Server-side timestamps keep rooms aligned with drift checks and instant Resync when someone’s connection hiccups.</p>
-            </article>
-            <article class="bento-tile">
-              <span class="step-num">PRIVACY</span>
-              <h3>Memory-only rooms.</h3>
-              <p>Nothing gets written to disk. Close the host tab or wait 24 hours and the room vanishes cleanly.</p>
-            </article>
-            <article class="bento-tile">
-              <span class="step-num">SECURITY</span>
-              <h3>Strict CSP &amp; HSTS.</h3>
-              <p>Hardened headers, rate limiting, <code>HttpOnly</code> cookies, and origin-checked WebSockets out of the box.</p>
-            </article>
-            <article class="bento-tile bento-wide">
-              <span class="step-num">CONTROL</span>
-              <h3>Built for group hangs, not noisy feeds.</h3>
-              <p>Host-only playback mode, skip voting, sleep timers, playlist export, keyboard shortcuts, and floating reactions—all inside one calm screen.</p>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <section class="band" aria-labelledby="band-title">
-        <div class="wrap band-grid">
+    <!-- Landing (Warm Tactile Editorial Gallery — Strict CSP) -->
+    <section id="view-landing" class="view gal-landing" aria-labelledby="landing-title">
+      <!-- Sheet 1: Hero -->
+      <div class="gal-hero-sheet">
+        <div class="gal-hero-grid">
           <div>
-            <span class="section-tag">03 / Open &amp; Honest</span>
-            <h2 id="band-title">YouTube’s own player. Nothing hidden, nothing downloaded.</h2>
-            <p>Stoic never downloads, stores, caches, or re-hosts audio or video. Every listener loads YouTube’s official embedded player directly.</p>
+            <p class="gal-eyebrow">
+              <span class="gal-dot" aria-hidden="true"></span>
+              <span>Private Listening Rooms &middot; Invite Only</span>
+            </p>
+            <h1 id="landing-title" class="gal-display">Listen together,<br>in sync.</h1>
+            <div class="gal-subline">
+              <span>Made for</span>
+              <button type="button" id="gal-flip-card" class="gal-notepad" aria-label="Cycle listening modes">
+                <span class="gal-rings" aria-hidden="true">
+                  <span></span><span></span><span></span><span></span><span></span><span></span>
+                </span>
+                <span id="gal-flip-text" class="gal-notepad-text">Late-night lo-fi</span>
+                <span id="gal-flip-count" class="gal-notepad-count">01 / 04</span>
+              </button>
+            </div>
+            <p class="gal-lede">Drop any YouTube link into a private room, share a short code, and hear every beat together on the official embedded player. No accounts, no noise, nothing stored.</p>
+            <div class="gal-cta-row">
+              <button type="button" class="gal-pill gal-pill-solid" data-start="create">
+                <span>Create a room</span>
+                <span class="gal-pill-circle" aria-hidden="true">&#8599;</span>
+              </button>
+              <button type="button" class="gal-pill gal-pill-ghost" data-start="join">Join with code</button>
+            </div>
           </div>
-          <div class="band-cta">
-            <button class="btn btn-primary" type="button" data-start="create">Start a room →</button>
-            <button class="btn btn-secondary" type="button" data-start="join">Join with code</button>
+
+          <div class="gal-stage-visual">
+            <div class="gal-vinyl-card" aria-label="Interactive vinyl turntable preview">
+              <div class="gal-vinyl-top">
+                <span>Room &middot; #quiet-hours</span>
+                <span class="gal-sync-badge"><span class="gal-dot" aria-hidden="true"></span><span>Synced</span></span>
+              </div>
+              <div class="gal-turntable">
+                <div id="gal-vinyl-disc" class="gal-vinyl-disc">
+                  <div class="gal-vinyl-label">stoic</div>
+                </div>
+                <div id="gal-tonearm" class="gal-tonearm" aria-hidden="true"></div>
+              </div>
+              <div class="gal-track-meta">
+                <div>
+                  <p class="gal-track-title">Midnight Tape — Loop 04</p>
+                  <p class="gal-track-by">Official YouTube embed &middot; Invite-only</p>
+                </div>
+                <button type="button" id="gal-vinyl-toggle" class="gal-play-toggle" aria-label="Pause vinyl preview">&#10074;&#10074;</button>
+              </div>
+              <div class="gal-prog-bar" aria-hidden="true"><div id="gal-prog-fill" class="gal-prog-fill"></div></div>
+              <div class="gal-prog-times" aria-hidden="true">
+                <span id="gal-time-now">1:42</span>
+                <span>4:03</span>
+              </div>
+            </div>
+            <button type="button" class="gal-ability-pill" data-gal-open="specs">
+              <span aria-hidden="true">&#9678;</span>
+              <span>Room specs</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="gal-hero-strip" aria-hidden="true">
+          <span>Zero sign-ups required</span>
+          <span>Official YouTube embedded player</span>
+          <span>Scroll to explore &darr;</span>
+        </div>
+      </div>
+
+      <!-- Section 2: Four Arched Fluted Gallery Doors -->
+      <section id="gal-doors" class="gal-doors-section" aria-labelledby="gal-doors-title">
+        <div class="gal-doors-head">
+          <div class="gal-micro">Inside every room</div>
+          <h2 id="gal-doors-title">Music happens <span>behind the doors</span></h2>
+        </div>
+
+        <div class="gal-doors-stage">
+          <button type="button" class="gal-door-slot" data-gal-door="player">
+            <span class="gal-door-spot" aria-hidden="true"></span>
+            <span class="gal-door-arch">
+              <span class="gal-door-panel">
+                <span class="gal-brass-plaque">Player</span>
+                <span class="gal-door-hint">Click to enter</span>
+                <span class="gal-door-handle" aria-hidden="true"></span>
+              </span>
+            </span>
+          </button>
+
+          <button type="button" class="gal-door-slot" data-gal-door="queue">
+            <span class="gal-door-spot" aria-hidden="true"></span>
+            <span class="gal-door-arch">
+              <span class="gal-door-panel">
+                <span class="gal-brass-plaque">Queue</span>
+                <span class="gal-door-hint">Click to enter</span>
+                <span class="gal-door-handle" aria-hidden="true"></span>
+              </span>
+            </span>
+          </button>
+
+          <button type="button" class="gal-door-slot" data-gal-door="chat">
+            <span class="gal-door-spot" aria-hidden="true"></span>
+            <span class="gal-door-arch">
+              <span class="gal-door-panel">
+                <span class="gal-brass-plaque">Chat</span>
+                <span class="gal-door-hint">Click to enter</span>
+                <span class="gal-door-handle" aria-hidden="true"></span>
+              </span>
+            </span>
+          </button>
+
+          <button type="button" class="gal-door-slot" data-gal-door="lyrics">
+            <span class="gal-door-spot" aria-hidden="true"></span>
+            <span class="gal-door-arch">
+              <span class="gal-door-panel">
+                <span class="gal-brass-plaque">Lyrics</span>
+                <span class="gal-door-hint">Click to enter</span>
+                <span class="gal-door-handle" aria-hidden="true"></span>
+              </span>
+            </span>
+          </button>
+        </div>
+        <div class="gal-baseboard" aria-hidden="true"></div>
+        <div class="gal-floor" aria-hidden="true"></div>
+      </section>
+
+      <!-- Section 3: Sticky Two-Column Timeline -->
+      <section id="gal-story" class="gal-story-section" aria-labelledby="gal-story-title">
+        <div class="gal-story-grid">
+          <div class="gal-story-sticky">
+            <svg class="gal-dial-bg" viewBox="0 0 200 200" fill="none" aria-hidden="true">
+              <circle cx="100" cy="100" r="94" stroke="currentColor" stroke-width="0.6" stroke-dasharray="2 6"/>
+              <circle cx="100" cy="100" r="70" stroke="currentColor" stroke-width="0.6"/>
+              <circle cx="100" cy="100" r="44" stroke="currentColor" stroke-width="0.6" stroke-dasharray="4 4"/>
+              <line x1="100" y1="10" x2="100" y2="190" stroke="currentColor" stroke-width="0.4"/>
+              <line x1="10" y1="100" x2="190" y2="100" stroke="currentColor" stroke-width="0.4"/>
+            </svg>
+            <div class="gal-story-eyebrow">How it works</div>
+            <h2 id="gal-story-title" class="gal-story-title">Four quiet steps<br>to press play.</h2>
+            <div id="gal-story-num" class="gal-story-big-num">01</div>
+            <div id="gal-story-phase" class="gal-story-phase">Open a room</div>
+            <div class="gal-story-meta">
+              <span id="gal-story-counter">01 / 04</span>
+              <div class="gal-story-bar"><div id="gal-story-bar" class="gal-story-bar-fill"></div></div>
+            </div>
+          </div>
+
+          <div class="gal-timeline-track">
+            <div class="gal-timeline-rail" aria-hidden="true"><div id="gal-rail-fill" class="gal-timeline-rail-fill"></div></div>
+
+            <article class="gal-t-item is-active" data-step="0" data-num="01" data-phase="Open a room">
+              <span class="gal-t-dot" aria-hidden="true"></span>
+              <div class="gal-t-range">Step 01 &middot; Instant</div>
+              <h3>Start a private room in one click</h3>
+              <p>No account walls, no password resets. You get a clean room code and a sticky now-playing dock ready for your group right away.</p>
+            </article>
+
+            <article class="gal-t-item" data-step="1" data-num="02" data-phase="Invite your circle">
+              <span class="gal-t-dot" aria-hidden="true"></span>
+              <div class="gal-t-range">Step 02 &middot; Invite-only</div>
+              <h3>Share the link with people you actually want there</h3>
+              <p>Stoic stays small and private by design. Everyone joins with a code, sees who is listening, and stays out of public feeds.</p>
+            </article>
+
+            <article class="gal-t-item" data-step="2" data-num="03" data-phase="Build the queue">
+              <span class="gal-t-dot" aria-hidden="true"></span>
+              <div class="gal-t-range">Step 03 &middot; Collaborative</div>
+              <h3>Drop YouTube links and trade turns seamlessly</h3>
+              <p>Queue tracks together, vote to skip if the vibe shifts, and keep lyrics, chat, and queue neatly tucked inside clean panels.</p>
+            </article>
+
+            <article class="gal-t-item" data-step="3" data-num="04" data-phase="Stay in sync">
+              <span class="gal-t-dot" aria-hidden="true"></span>
+              <div class="gal-t-range">Step 04 &middot; Live drift pill</div>
+              <h3>Locked on the beat, even on lock screens</h3>
+              <p>Socket-level playback sync tracks drift in real time while Media Session puts title, cover art, and play/skip controls straight on your lock screen.</p>
+            </article>
           </div>
         </div>
       </section>
+
+      <!-- Section 4: Rounded-Top Charcoal Footer -->
+      <footer class="gal-footer-sheet">
+        <div class="gal-footer-inner">
+          <div class="gal-footer-status">
+            <span class="gal-dot" aria-hidden="true"></span>
+            <span>Rooms are live &amp; free</span>
+          </div>
+          <h2 class="gal-footer-headline">
+            Want a room of your own?
+            <span>Open one in seconds.</span>
+          </h2>
+          <p class="gal-footer-copy">Built around the official YouTube embedded player with strict security headers, zero tracking cookies, and a calm interface that gets out of the music’s way.</p>
+          <div class="gal-cta-row">
+            <button type="button" class="gal-pill gal-pill-invert" data-start="create">
+              <span>Create a room</span>
+              <span class="gal-pill-circle" aria-hidden="true">&#8599;</span>
+            </button>
+            <button type="button" class="gal-pill gal-pill-dark-ghost" data-start="join">Join with code</button>
+          </div>
+
+          <div class="gal-footer-grid">
+            <div class="gal-footer-col">
+              <h4>Inside Stoic</h4>
+              <ul>
+                <li><a href="#gal-doors">Synchronized Player</a></li>
+                <li><a href="#gal-doors">Shared Live Queue</a></li>
+                <li><a href="#gal-doors">Zero-Latency Chat</a></li>
+                <li><a href="#gal-doors">Synced Lyrics</a></li>
+              </ul>
+            </div>
+            <div class="gal-footer-col">
+              <h4>Navigate</h4>
+              <ul>
+                <li><a href="#view-landing">Home</a></li>
+                <li><a href="#gal-doors">Behind the Doors</a></li>
+                <li><a href="#gal-story">How it Works</a></li>
+              </ul>
+            </div>
+            <div class="gal-footer-col">
+              <h4>Status</h4>
+              <ul>
+                <li><span>Invite-only rooms</span></li>
+                <li><span>Strict CSP &amp; HTTPS</span></li>
+                <li><span id="gal-footer-clock">Local time —</span></li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="gal-footer-bottom">
+            <span>&copy; 2026 Stoic. Designed for quiet listening together.</span>
+            <a href="#view-landing">Back to top &uarr;</a>
+          </div>
+        </div>
+      </footer>
     </section>
 
     <!-- Lobby -->
@@ -723,5 +777,42 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Command Palette (Ctrl+K / Cmd+K) — shadcn/ui Command pattern, CSP-safe -->
+  <div id="cmd-palette" class="cmd-backdrop" role="dialog" aria-modal="true" aria-labelledby="cmd-title" hidden>
+    <div class="cmd-dialog">
+      <div class="cmd-head">
+        <span id="cmd-title" class="cmd-label">Commands</span>
+        <kbd class="cmd-kbd">Esc</kbd>
+      </div>
+      <div class="cmd-list" role="menu">
+        <button class="cmd-item" type="button" data-cmd="create">Start a new room <span>Enter</span></button>
+        <button class="cmd-item" type="button" data-cmd="join">Join room with code <span>Join</span></button>
+        <button class="cmd-item" type="button" data-cmd="resync">Resync room playback <span>Room</span></button>
+        <button class="cmd-item" type="button" data-cmd="search">Jump to song search <span>/</span></button>
+        <button class="cmd-item" type="button" data-cmd="mode">Toggle Light / Dark surface <span>Theme</span></button>
+        <button class="cmd-item" type="button" data-cmd="theme-ice">Accent: Ice Blue <span>Color</span></button>
+        <button class="cmd-item" type="button" data-cmd="theme-amber">Accent: Amber Gold <span>Color</span></button>
+        <button class="cmd-item" type="button" data-cmd="theme-violet">Accent: Violet Dusk <span>Color</span></button>
+        <button class="cmd-item" type="button" data-cmd="theme-emerald">Accent: Emerald <span>Color</span></button>
+      </div>
+    </div>
+  </div>
+  <!-- Adaptive Floating Scroll-To-Top Button -->
+  <button type="button" id="gal-to-top" class="gal-to-top" aria-label="Back to top">&uarr;</button>
+
+  <!-- Gallery Door / Specs Modal -->
+  <div id="gal-modal" class="gal-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="gal-modal-title" hidden>
+    <div class="gal-modal-card">
+      <div class="gal-modal-head">
+        <div>
+          <div id="gal-modal-kicker" class="gal-modal-kicker">Stoic Preview</div>
+          <h3 id="gal-modal-title" class="gal-modal-title">Room specs</h3>
+        </div>
+        <button type="button" id="gal-modal-close" class="gal-modal-close" aria-label="Close">&times;</button>
+      </div>
+      <div id="gal-modal-body"></div>
+    </div>
+  </div>
 </body>
 </html>

@@ -1,91 +1,332 @@
 'use strict';
-// Home page motion & subtle UI polish. Room playback stays fast and uncluttered.
-(() => {
-  // Interactive flagship landing stage tabs (Player / Queue / Chat / Lyrics).
-  document.querySelectorAll('[data-stage-tab]').forEach((tab) => {
-    tab.addEventListener('click', () => {
-      const target = tab.dataset.stageTab;
-      document.querySelectorAll('[data-stage-tab]').forEach((t) => {
-        const active = t === tab;
-        t.classList.toggle('is-active', active);
-        t.setAttribute('aria-selected', String(active));
+
+(function () {
+  var prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* 1. Restore saved gallery lighting (light/dark) without clashing with theme.js accent */
+  try {
+    var savedGal = localStorage.getItem('stoic-gallery');
+    if (savedGal === 'dark' || savedGal === 'light') {
+      document.body.setAttribute('data-gallery', savedGal);
+    } else {
+      document.body.setAttribute('data-gallery', 'light');
+    }
+  } catch (e) {
+    document.body.setAttribute('data-gallery', 'light');
+  }
+
+  /* 2. Optional Lenis smooth scrolling */
+  if (!prefersReduced && typeof window.Lenis === 'function') {
+    try {
+      var lenis = new window.Lenis({ duration: 1.05, smoothWheel: true });
+      function raf(t) {
+        lenis.raf(t);
+        requestAnimationFrame(raf);
+      }
+      requestAnimationFrame(raf);
+    } catch (e) { /* safe fallback */ }
+  }
+
+  /* 3. Live local time pill & footer clock */
+  function updateClock() {
+    var now = new Date();
+    var timeStr = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    var dateStr = now.toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' });
+    var navClock = document.getElementById('gal-live-clock');
+    var footClock = document.getElementById('gal-footer-clock');
+    if (navClock) navClock.textContent = 'Local time ' + timeStr + ' · ' + dateStr;
+    if (footClock) footClock.textContent = 'Local time ' + timeStr;
+  }
+  updateClock();
+  setInterval(updateClock, 15000);
+
+  /* 4. Hanging braided pull cord (swing + light/dark gallery toggle) */
+  var pullCord = document.getElementById('gal-pull-cord');
+  var pullTip = document.getElementById('gal-pull-tip');
+  function toggleGalleryMode() {
+    var isDark = document.body.getAttribute('data-gallery') === 'dark';
+    var next = isDark ? 'light' : 'dark';
+    document.body.setAttribute('data-gallery', next);
+    try { localStorage.setItem('stoic-gallery', next); } catch (e) { /* ignore */ }
+    if (pullTip) {
+      pullTip.setAttribute('data-tip', next === 'dark' ? 'Pull for gallery light' : 'Pull for night mode');
+    }
+    if (pullCord && !prefersReduced) {
+      pullCord.classList.remove('is-swinging');
+      void pullCord.offsetWidth;
+      pullCord.classList.add('is-swinging');
+    }
+  }
+  if (pullCord) {
+    pullCord.addEventListener('click', toggleGalleryMode);
+    if (pullTip && document.body.getAttribute('data-gallery') === 'dark') {
+      pullTip.setAttribute('data-tip', 'Pull for gallery light');
+    }
+  }
+
+  /* 5. Spiral-bound flip notepad */
+  var modes = ['Late-night lo-fi', 'Watch parties', 'Study sessions', 'Album drops'];
+  var modeIdx = 0;
+  var flipCard = document.getElementById('gal-flip-card');
+  var flipText = document.getElementById('gal-flip-text');
+  var flipCount = document.getElementById('gal-flip-count');
+  function cycleMode() {
+    if (!flipCard || !flipText || !flipCount) return;
+    flipCard.classList.add('is-flipping');
+    setTimeout(function () {
+      modeIdx = (modeIdx + 1) % modes.length;
+      flipText.textContent = modes[modeIdx];
+      flipCount.textContent = '0' + (modeIdx + 1) + ' / 0' + modes.length;
+      flipCard.classList.remove('is-flipping');
+    }, 180);
+  }
+  if (flipCard) {
+    flipCard.addEventListener('click', cycleMode);
+    if (!prefersReduced) setInterval(cycleMode, 3800);
+  }
+
+  /* 6. Interactive turntable vinyl card */
+  var vinylDisc = document.getElementById('gal-vinyl-disc');
+  var tonearm = document.getElementById('gal-tonearm');
+  var vinylToggle = document.getElementById('gal-vinyl-toggle');
+  var progFill = document.getElementById('gal-prog-fill');
+  var timeNow = document.getElementById('gal-time-now');
+  var playing = !prefersReduced;
+  var sec = 102;
+  var total = 243;
+
+  if (vinylDisc && !playing) {
+    vinylDisc.classList.add('is-paused');
+    if (tonearm) tonearm.classList.add('is-lifted');
+    if (vinylToggle) vinylToggle.textContent = '▶';
+  }
+  if (vinylToggle && vinylDisc) {
+    vinylToggle.addEventListener('click', function () {
+      playing = !playing;
+      vinylDisc.classList.toggle('is-paused', !playing);
+      if (tonearm) tonearm.classList.toggle('is-lifted', !playing);
+      vinylToggle.textContent = playing ? '❚❚' : '▶';
+      vinylToggle.setAttribute('aria-label', playing ? 'Pause vinyl preview' : 'Play vinyl preview');
+    });
+  }
+  setInterval(function () {
+    if (!playing || !progFill || !timeNow) return;
+    sec = (sec + 1) % total;
+    progFill.style.width = ((sec / total) * 100) + '%';
+    var m = Math.floor(sec / 60);
+    var s = String(sec % 60).padStart(2, '0');
+    timeNow.textContent = m + ':' + s;
+  }, 1000);
+
+  /* 7. Sticky header state, scroll progress bar & adaptive scroll-to-top */
+  var head = document.querySelector('.site-head');
+  var scrollBar = document.getElementById('scroll-progress');
+  var toTop = document.getElementById('gal-to-top');
+  var footSheet = document.querySelector('.gal-footer-sheet');
+
+  function onScroll() {
+    var y = window.scrollY || 0;
+    if (head) head.classList.toggle('is-scrolled', y > 24);
+    if (scrollBar) {
+      var max = document.documentElement.scrollHeight - window.innerHeight;
+      var pct = max > 0 ? Math.min(100, (y / max) * 100) : 0;
+      scrollBar.style.width = pct + '%';
+    }
+    if (toTop) {
+      toTop.classList.toggle('is-show', y > 480);
+      if (footSheet) {
+        var r = footSheet.getBoundingClientRect();
+        toTop.classList.toggle('is-on-dark', r.top < window.innerHeight - 60);
+      }
+    }
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+  if (toTop) {
+    toTop.addEventListener('click', function () {
+      window.scrollTo({ top: 0, behavior: prefersReduced ? 'auto' : 'smooth' });
+    });
+  }
+
+  /* 8. Scroll-linked sticky timeline */
+  var tItems = Array.prototype.slice.call(document.querySelectorAll('.gal-t-item'));
+  var storyNum = document.getElementById('gal-story-num');
+  var storyPhase = document.getElementById('gal-story-phase');
+  var storyCounter = document.getElementById('gal-story-counter');
+  var storyBar = document.getElementById('gal-story-bar');
+  var railFill = document.getElementById('gal-rail-fill');
+
+  if (tItems.length && 'IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        var el = entry.target;
+        var idx = Number(el.getAttribute('data-step') || '0');
+        tItems.forEach(function (item, i) {
+          item.classList.toggle('is-active', i === idx);
+        });
+        if (storyNum) storyNum.textContent = el.getAttribute('data-num') || '01';
+        if (storyPhase) storyPhase.textContent = el.getAttribute('data-phase') || '';
+        if (storyCounter) storyCounter.textContent = '0' + (idx + 1) + ' / 0' + tItems.length;
+        var pct = (((idx + 1) / tItems.length) * 100) + '%';
+        if (storyBar) storyBar.style.width = pct;
+        if (railFill) railFill.style.height = pct;
       });
-      document.querySelectorAll('[data-stage-pane]').forEach((pane) => {
-        const match = pane.dataset.stagePane === target;
-        pane.classList.toggle('is-active', match);
-        pane.hidden = !match;
+    }, { rootMargin: '-38% 0px -42% 0px', threshold: 0.1 });
+    tItems.forEach(function (el) { io.observe(el); });
+  }
+
+  /* 9. Gallery door & specs modal (strict safe DOM creation, zero innerHTML) */
+  var modal = document.getElementById('gal-modal');
+  var modalKicker = document.getElementById('gal-modal-kicker');
+  var modalTitle = document.getElementById('gal-modal-title');
+  var modalBody = document.getElementById('gal-modal-body');
+  var modalClose = document.getElementById('gal-modal-close');
+
+  var doorData = {
+    player: {
+      kicker: 'Door 01 · Navy',
+      title: 'Synchronized Player',
+      desc: 'Powered by the official YouTube embedded player with a sticky now-playing dock, live sync drift pill, and Media Session controls on your lock screen.',
+      rows: [
+        ['Drift indicator', 'Live green / amber status pill'],
+        ['Device controls', 'Play, pause & skip via Media Session'],
+        ['Player source', 'Official YouTube embed']
+      ]
+    },
+    queue: {
+      kicker: 'Door 02 · Plum',
+      title: 'Shared Live Queue',
+      desc: 'Everyone in the room can drop YouTube links into the same queue without interrupting the current track. Vote-skip keeps the vibe moving democratically.',
+      rows: [
+        ['Add tracks', 'Paste any YouTube URL'],
+        ['Fair skipping', 'Host skip or room vote-skip'],
+        ['Loop mode', 'Single-click toggle']
+      ]
+    },
+    chat: {
+      kicker: 'Door 03 · Sage',
+      title: 'Zero-Latency Chat',
+      desc: 'Keep quiet notes, timestamp shoutouts, and reactions tucked neatly beside the player inside a calm, translucent panel.',
+      rows: [
+        ['Delivery', 'Instant Socket.IO updates'],
+        ['Privacy', 'Room-scoped, invite-only'],
+        ['Distractions', 'Zero global feeds or DMs']
+      ]
+    },
+    lyrics: {
+      kicker: 'Door 04 · Terracotta',
+      title: 'Synced Lyrics & Reading',
+      desc: 'A clean reading view that sits beside Queue and Chat so everyone can follow along without leaving the room.',
+      rows: [
+        ['Layout', 'Tabbed Queue / Chat / Lyrics panels'],
+        ['Typography', 'High-contrast editorial spacing'],
+        ['Theme aware', 'Follows gallery light & night modes']
+      ]
+    },
+    specs: {
+      kicker: 'Room Card',
+      title: 'Stoic Architecture',
+      desc: 'Designed to stay fast, private, and free of bloated build steps while matching strict browser security headers.',
+      rows: [
+        ['Content Security Policy', 'Strict — zero inline styles/scripts'],
+        ['Backend', 'Node.js + Express + Socket.IO'],
+        ['Frontend', 'Vanilla HTML/CSS/JS (zero build step)'],
+        ['Access', 'Zero sign-ups, invite-only']
+      ]
+    }
+  };
+
+  function openGalModal(key) {
+    var d = doorData[key];
+    if (!d || !modal || !modalKicker || !modalTitle || !modalBody) return;
+    modalKicker.textContent = d.kicker;
+    modalTitle.textContent = d.title;
+    modalBody.textContent = '';
+
+    var p = document.createElement('p');
+    p.className = 'gal-modal-desc';
+    p.textContent = d.desc;
+    modalBody.appendChild(p);
+
+    var list = document.createElement('div');
+    list.className = 'gal-spec-list';
+    d.rows.forEach(function (pair) {
+      var row = document.createElement('div');
+      row.className = 'gal-spec-row';
+      var k = document.createElement('span');
+      k.textContent = pair[0];
+      var v = document.createElement('span');
+      v.textContent = pair[1];
+      row.appendChild(k);
+      row.appendChild(v);
+      list.appendChild(row);
+    });
+    modalBody.appendChild(list);
+    modal.hidden = false;
+  }
+
+  function closeGalModal() {
+    if (modal) modal.hidden = true;
+  }
+
+  document.querySelectorAll('[data-gal-door]').forEach(function (el) {
+    el.addEventListener('click', function () { openGalModal(el.getAttribute('data-gal-door')); });
+  });
+  document.querySelectorAll('[data-gal-open]').forEach(function (el) {
+    el.addEventListener('click', function () { openGalModal(el.getAttribute('data-gal-open')); });
+  });
+  if (modalClose) modalClose.addEventListener('click', closeGalModal);
+  if (modal) {
+    modal.addEventListener('click', function (e) {
+      if (e.target === modal) closeGalModal();
+    });
+  }
+
+  /* 10. Command palette (Ctrl+K / Cmd+K) */
+  var palette = document.getElementById('cmd-palette');
+  function togglePalette(force) {
+    if (!palette) return;
+    var show = typeof force === 'boolean' ? force : palette.hidden;
+    palette.hidden = !show;
+  }
+  window.addEventListener('keydown', function (e) {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      togglePalette();
+    } else if (e.key === 'Escape') {
+      togglePalette(false);
+      closeGalModal();
+    }
+  });
+  if (palette) {
+    palette.addEventListener('click', function (e) {
+      if (e.target === palette) togglePalette(false);
+    });
+    palette.querySelectorAll('[data-cmd]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var cmd = btn.getAttribute('data-cmd');
+        togglePalette(false);
+        if (cmd === 'create') {
+          var c = document.querySelector('[data-start="create"]');
+          if (c) c.click();
+        } else if (cmd === 'join') {
+          var j = document.querySelector('[data-start="join"]');
+          if (j) j.click();
+        } else if (cmd === 'resync') {
+          var r = document.getElementById('resync-btn');
+          if (r && !r.disabled) r.click();
+        } else if (cmd === 'search') {
+          var inp = document.getElementById('add-input');
+          if (inp) inp.focus();
+        } else if (cmd === 'mode') {
+          toggleGalleryMode();
+        } else if (cmd && cmd.indexOf('theme-') === 0) {
+          var theme = cmd.slice(6);
+          var sw = document.querySelector('.swatch[data-theme="' + theme + '"]');
+          if (sw) sw.click();
+        }
       });
     });
-  });
-
-  // Radix-style Escape-to-close helper for open modal dialogs.
-  document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    const dialog = document.querySelector('.modal:not([hidden]), [role="dialog"]:not([hidden])');
-    if (!dialog) return;
-    const closeBtn = dialog.querySelector('[data-close], .modal-close, #settings-close, #invite-close, #shortcuts-close');
-    if (closeBtn) closeBtn.click();
-  });
-
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  // React Bits-style spotlight cursor tracking for glass cards.
-  if (!reduced) {
-    const bindSpotlight = () => {
-      document.querySelectorAll('.steps li, .bento-tile, .panel-card, .figures li').forEach((card) => {
-        if (card.dataset.spotlightBound) return;
-        card.dataset.spotlightBound = '1';
-        card.addEventListener('pointermove', (e) => {
-          const rect = card.getBoundingClientRect();
-          card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
-          card.style.setProperty('--my', `${e.clientY - rect.top}px`);
-        });
-      });
-    };
-    bindSpotlight();
   }
-
-  const hero = document.querySelector('.hero');
-  if (!hero || !window.gsap || !window.ScrollTrigger || reduced) return;
-  gsap.registerPlugin(ScrollTrigger);
-
-  gsap.from('.hero-text > *', { y: 20, opacity: 0, duration: 0.6, stagger: 0.08, ease: 'power3.out', clearProps: 'all' });
-  gsap.from('.figures li', { y: 18, opacity: 0, duration: 0.5, stagger: 0.08, ease: 'power2.out', clearProps: 'all',
-    scrollTrigger: { trigger: '.figures', start: 'top 88%', once: true } });
-  gsap.from('.steps li', { y: 26, opacity: 0, duration: 0.55, stagger: 0.12, ease: 'power3.out', clearProps: 'all',
-    scrollTrigger: { trigger: '.steps', start: 'top 82%', once: true } });
-  gsap.from('.band .wrap > *', { y: 20, opacity: 0, duration: 0.55, stagger: 0.1, ease: 'power2.out', clearProps: 'all',
-    scrollTrigger: { trigger: '.band', start: 'top 88%', once: true } });
-
-  const bg = document.createElement('div');
-  bg.className = 'hero-bg';
-  bg.setAttribute('aria-hidden', 'true');
-  hero.prepend(bg);
-
-  let lenis = null;
-  let waves = null;
-  const tick = (time) => lenis && lenis.raf(time * 1000);
-  gsap.ticker.add(tick);
-
-  function start() {
-    if (!lenis && window.Lenis) {
-      lenis = new Lenis({ anchors: true, allowNestedScroll: true });
-      lenis.on('scroll', ScrollTrigger.update);
-    }
-    // Skip the 3D background on small screens to save battery.
-    if (!waves && window.VANTA && innerWidth >= 900) {
-      try {
-        waves = VANTA.WAVES({ el: bg, color: 0x070a1c, waveHeight: 12, waveSpeed: 0.6,
-          shininess: 12, zoom: 0.9, mouseControls: true, touchControls: false });
-      } catch (_) { /* no WebGL: the CSS background stays */ }
-    }
-    ScrollTrigger.refresh();
-  }
-  function stop() {
-    if (lenis) lenis.destroy();
-    if (waves) waves.destroy();
-    lenis = waves = null;
-  }
-  // The hero has no width while the app shows another view.
-  new ResizeObserver(([entry]) => (entry.contentRect.width ? start() : stop())).observe(hero);
 })();
