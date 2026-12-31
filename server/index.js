@@ -213,7 +213,10 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
     const rel = path.relative(PUBLIC_DIR, filePath).replace(/\\/g, '/');
     if (rel.startsWith('fonts/')) return 'public, max-age=31536000, immutable';
     if (rel === 'sw.js' || rel.endsWith('.html')) return 'no-cache';
-    if (rel.endsWith('.css') || rel.endsWith('.js') || rel.endsWith('.svg') || rel.endsWith('.png')) {
+    if (rel.endsWith('.css') || rel.endsWith('.js')) {
+      return 'public, max-age=0, must-revalidate';
+    }
+    if (rel.endsWith('.svg') || rel.endsWith('.png')) {
       return 'public, max-age=3600';
     }
     return 'public, max-age=300';

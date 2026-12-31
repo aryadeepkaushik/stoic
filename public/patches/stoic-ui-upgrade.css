@@ -1340,7 +1340,7 @@ body[data-gallery="dark"] .gal-baseboard {
   width: 100%;
   max-width: 490px;
   margin: 0 auto;
-  padding: 28px 20px 36px;
+  padding: 28px 20px 56px;
   border-radius: 28px;
   background: rgba(255, 255, 255, 0.52);
   border: 1px solid var(--gal-line);
@@ -1496,7 +1496,7 @@ body[data-gallery="dark"] .gal-crate {
   color: var(--gal-ink-soft);
 }
 @media (max-width: 560px) {
-  .gal-crate { padding: 20px 14px 32px; }
+  .gal-crate { padding: 20px 14px 52px; }
   .gal-sleeve { width: 62%; }
   .gal-sleeve-face { padding: 12px; }
 }

@@ -1,15 +1,15 @@
 'use strict';
 
-const CACHE_NAME = 'stoic-shell-v15';
+const CACHE_NAME = 'stoic-shell-v16';
 const SHELL_ASSETS = [
   '/',
-  '/style.css',
-  '/patches/settings-modal-fix.css',
-  '/patches/stoic-ui-upgrade.css',
-  '/app.js',
-  '/theme.js',
-  '/effects.js',
-  '/live.js',
+  '/style.css?v=16',
+  '/patches/settings-modal-fix.css?v=16',
+  '/patches/stoic-ui-upgrade.css?v=16',
+  '/app.js?v=16',
+  '/theme.js?v=16',
+  '/effects.js?v=16',
+  '/live.js?v=16',
   '/favicon.svg',
   '/manifest.json',
   '/fonts/mona-sans-latin-wdth-normal.woff2',
@@ -53,8 +53,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigation requests (HTML): network-first with fast cache fallback
-  if (req.mode === 'navigate') {
+  // Navigation requests (HTML) & CSS/JS: network-first with cache fallback
+  // Ensures HTML and CSS/JS always stay in sync after a deploy.
+  if (req.mode === 'navigate' || url.pathname.endsWith('.css') || url.pathname.endsWith('.js')) {
     event.respondWith(
       fetch(req)
         .then((res) => {
@@ -64,12 +65,12 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(req).then((c) => c || caches.match('/')))
+        .catch(() => caches.match(req).then((c) => c || (req.mode === 'navigate' ? caches.match('/') : undefined)))
     );
     return;
   }
 
-  // Static shell assets (CSS/JS/SVG/JSON): stale-while-revalidate for instant loads
+  // Other static assets: stale-while-revalidate
   event.respondWith(
     caches.open(CACHE_NAME).then((cache) =>
       cache.match(req).then((cached) => {
