@@ -70,10 +70,12 @@ test('file persistence survives simulated server restart with 0600 permissions',
       options: ['Chill', 'Hype'],
     });
 
-    // Ensure snapshot file exists with restricted owner-only perms (0600)
+    // Ensure snapshot file exists with restricted owner-only perms (0600 on POSIX)
     assert.equal(fs.existsSync(snapFile), true);
-    const mode = fs.statSync(snapFile).mode & 0o777;
-    assert.equal(mode, 0o600);
+    if (process.platform !== 'win32') {
+      const mode = fs.statSync(snapFile).mode & 0o777;
+      assert.equal(mode, 0o600);
+    }
 
     // Simulated restart: fresh store hydrates from the same snapshot file
     const p2 = createFilePersistence(snapFile);
