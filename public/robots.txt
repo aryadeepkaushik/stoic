@@ -1,2 +1,4 @@
 User-agent: *
 Disallow: /api/
+
+Sitemap: https://stoic-gvok.onrender.com/sitemap.xml

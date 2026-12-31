@@ -77,6 +77,7 @@
     100: 'This video was removed or is private.',
     101: 'The video owner does not allow embedded playback.',
     150: 'The video owner does not allow embedded playback.',
+    153: 'This video could not verify the page referrer for embedded playback.',
   };
 
   const CONNECTION_TEXT = {
@@ -385,6 +386,11 @@
     for (const view of VIEWS) {
       $(`view-${view}`).hidden = view !== name;
     }
+    try {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    } catch (_) {
+      window.scrollTo(0, 0);
+    }
   }
 
   function showLobbyError(message) {
@@ -457,6 +463,12 @@
     socket.on('kicked', onKicked);
     socket.on('typing', onTypingEvent);
     socket.on('activity', onActivityEvent);
+    window.stoicBridge = {
+      emit: function (event, payload, cb) {
+        if (!S.socket || !S.socket.connected) { if (cb) cb({ ok: false, error: 'not_connected' }); return; }
+        S.socket.emit(event, payload, function (res) { if (cb) cb(res); });
+      }
+    };
     setConnection('connecting');
     socket.connect();
   }
@@ -510,6 +522,7 @@
     applyRoomFields(data);
     announceChanges(previous, S.members);
     renderAll();
+    if (typeof window.stoicFeaturesUpdate === 'function') window.stoicFeaturesUpdate(data);
   }
 
   function onStateEvent(st) {
@@ -1794,7 +1807,32 @@
   function onPlayerError(event) {
     const code = event && event.data !== undefined ? event.data : -1;
     S.playerError = code;
-    $('player-msg').textContent = playerErrorText(code);
+    const msgEl = $('player-msg');
+    msgEl.textContent = playerErrorText(code);
+    if ((code === 100 || code === 101 || code === 150 || code === 153) && S.currentVideoId) {
+      const actions = document.createElement('span');
+      actions.className = 'player-error-actions';
+      if (VIDEO_ID_RE.test(S.currentVideoId)) {
+        const openLink = document.createElement('a');
+        openLink.href = `https://www.youtube.com/watch?v=${encodeURIComponent(S.currentVideoId)}`;
+        openLink.target = '_blank';
+        openLink.rel = 'noopener noreferrer';
+        openLink.textContent = 'Open on YouTube';
+        actions.appendChild(openLink);
+      }
+      if (canControl()) {
+        const skipBtn = document.createElement('button');
+        skipBtn.type = 'button';
+        skipBtn.className = 'btn btn-secondary btn-sm';
+        skipBtn.textContent = 'Skip blocked video';
+        skipBtn.addEventListener('click', () => {
+          const mainSkip = $('skip-btn');
+          if (mainSkip && !mainSkip.disabled) mainSkip.click();
+        });
+        actions.appendChild(skipBtn);
+      }
+      if (actions.childNodes.length) msgEl.appendChild(actions);
+    }
     updateSync();
   }
 

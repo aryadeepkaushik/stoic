@@ -95,8 +95,6 @@
     var titleEl = document.querySelector('[data-carousel-title]');
     var artistEl = document.querySelector('[data-carousel-artist]');
     var vibeEl = document.querySelector('[data-carousel-vibe]');
-    var ovTitle = document.querySelector('.gal-carousel-ov-title');
-    var ovArtist = document.querySelector('.gal-carousel-ov-artist');
     var activePos = 1; // index inside carouselItems that is currently centered
 
     function applyCarousel(centerIdx) {
@@ -118,8 +116,6 @@
       if (titleEl) titleEl.textContent = t;
       if (artistEl) artistEl.textContent = a + ' \u00b7 synced live';
       if (vibeEl) vibeEl.textContent = v;
-      if (ovTitle) ovTitle.textContent = t;
-      if (ovArtist) ovArtist.textContent = a;
     }
 
     carouselItems.forEach(function (item, idx) {
@@ -273,9 +269,11 @@
     }
   };
 
+  var lastGalFocus = null;
   function openGalModal(key) {
     var d = doorData[key];
     if (!d || !modal || !modalKicker || !modalTitle || !modalBody) return;
+    lastGalFocus = document.activeElement;
     modalKicker.textContent = d.kicker;
     modalTitle.textContent = d.title;
     modalBody.textContent = '';
@@ -300,14 +298,23 @@
     });
     modalBody.appendChild(list);
     modal.hidden = false;
+    if (modalClose) modalClose.focus();
   }
 
   function closeGalModal() {
-    if (modal) modal.hidden = true;
+    if (!modal || modal.hidden) return;
+    modal.hidden = true;
+    if (lastGalFocus && typeof lastGalFocus.focus === 'function') {
+      lastGalFocus.focus();
+      lastGalFocus = null;
+    }
   }
 
   document.querySelectorAll('[data-gal-door]').forEach(function (el) {
-    el.addEventListener('click', function () { openGalModal(el.getAttribute('data-gal-door')); });
+    el.addEventListener('click', function (e) {
+      if (el.tagName === 'A') e.preventDefault();
+      openGalModal(el.getAttribute('data-gal-door'));
+    });
   });
   document.querySelectorAll('[data-gal-open]').forEach(function (el) {
     el.addEventListener('click', function () { openGalModal(el.getAttribute('data-gal-open')); });
@@ -328,6 +335,24 @@
     if (e.key === 'Escape') {
       closePalette();
       closeGalModal();
+      return;
+    }
+    if (e.key === 'Tab' && modal && !modal.hidden) {
+      var focusables = modal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])');
+      if (focusables.length) {
+        var first = focusables[0];
+        var last = focusables[focusables.length - 1];
+        if (!modal.contains(document.activeElement)) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+        } else if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     }
   });
   if (palette) {

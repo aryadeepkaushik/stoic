@@ -196,3 +196,44 @@ test('search requires an API key and at least two characters', async () => {
   await assert.rejects(on.search('a'), { code: 'query' });
   await assert.rejects(on.search('   '), { code: 'query' });
 });
+
+test('fetchPlaylist is allowed by getJson allowlist and filters private/deleted items', async () => {
+  const { calls, fetchImpl } = recordingFetch(() =>
+    jsonResponse({
+      items: [
+        { snippet: { title: 'Track One', resourceId: { videoId: ID } } },
+        { snippet: { title: 'Deleted video', resourceId: { videoId: 'aaaaaaaaaaa' } } },
+        { snippet: { title: 'Private video', resourceId: { videoId: 'bbbbbbbbbbb' } } },
+        { snippet: { title: 'Duplicate', resourceId: { videoId: ID } } },
+      ],
+    }),
+  );
+  const yt = createYouTubeService({ apiKey: 'test-key', fetchImpl });
+  const items = await yt.fetchPlaylist('PL1234567890abcdef');
+  assert.deepEqual(items, [{ videoId: ID, title: 'Track One' }]);
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].url.startsWith('https://www.googleapis.com/youtube/v3/playlistItems?'));
+});
+
+test('oembedFallback recovers title on quotaExceeded without leaking API key', async () => {
+  const secret = 'SECRET-QUOTA-KEY';
+  const { calls, fetchImpl } = recordingFetch((url) => {
+    if (url.includes('googleapis.com')) {
+      return {
+        ok: false,
+        status: 403,
+        text: async () => JSON.stringify({
+          error: { message: `quota exceeded for ${secret}`, errors: [{ reason: 'quotaExceeded' }] },
+        }),
+      };
+    }
+    if (url.includes('youtube.com/oembed')) {
+      return jsonResponse({ title: 'Recovered Track Title' });
+    }
+    throw new Error(`unexpected url: ${url}`);
+  });
+  const yt = createYouTubeService({ apiKey: secret, fetchImpl, oembedFallback: true });
+  const info = await yt.lookup(ID);
+  assert.deepEqual(info, { videoId: ID, title: 'Recovered Track Title', verified: false });
+  assert.equal(calls.length, 2);
+});

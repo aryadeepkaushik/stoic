@@ -1,15 +1,16 @@
 'use strict';
 
-const CACHE_NAME = 'stoic-shell-v21';
+const CACHE_NAME = 'stoic-shell-v23';
 const SHELL_ASSETS = [
   '/',
-  '/style.css?v=17',
-  '/patches/settings-modal-fix.css?v=17',
-  '/patches/stoic-ui-upgrade.css?v=17',
-  '/app.js?v=17',
-  '/theme.js?v=17',
-  '/effects.js?v=17',
-  '/live.js?v=17',
+  '/style.css?v=23',
+  '/patches/settings-modal-fix.css?v=23',
+  '/patches/stoic-ui-upgrade.css?v=23',
+  '/app.js?v=23',
+  '/theme.js?v=23',
+  '/effects.js?v=23',
+  '/live.js?v=23',
+  '/features.js?v=23',
   '/favicon.svg',
   '/manifest.json',
   '/fonts/mona-sans-latin-wdth-normal.woff2',

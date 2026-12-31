@@ -32,6 +32,7 @@ const CSP_DIRECTIVES = {
   imgSrc: ["'self'", 'data:', 'https://i.ytimg.com'],
   connectSrc: ["'self'"],
   frameSrc: ['https://www.youtube.com'],
+  mediaSrc: ["'self'", 'https:'],
   workerSrc: ["'self'"],
   manifestSrc: ["'self'"],
   objectSrc: ["'none'"],
@@ -138,7 +139,7 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
     console.warn('[stoic] WARNING: HTTPS origin configured without NODE_ENV=production; Secure cookies and HSTS are disabled.');
   }
 
-  const yt = youtube || createYouTubeService({ apiKey: env.YOUTUBE_API_KEY || '' });
+  const yt = youtube || createYouTubeService({ apiKey: env.YOUTUBE_API_KEY || '', oembedFallback: true });
   const store = roomStore || createRoomStore({ limits: DEFAULT_LIMITS });
   const sessions = sessionStore || createSessionStore({});
   const limiter = createLimiter({});
@@ -270,7 +271,16 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
   }));
 
   app.get('/health', (_req, res) => {
-    res.status(200).json({ ok: true });
+    res.status(200).json({
+      ok: true,
+      serverNow: Date.now(),
+      uptimeSec: Math.floor(process.uptime()),
+    });
+  });
+
+  app.get('/api/time', (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.status(200).json({ serverNow: Date.now() });
   });
 
   app.post(
@@ -595,6 +605,13 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
     }
   });
 
+  store.events.on('host_transferred', ({ roomId, previousHostName, newHostName, auto }) => {
+    const note = auto
+      ? `${newHostName} is now host (${previousHostName} disconnected)`
+      : `${previousHostName} passed host to ${newHostName}`;
+    emitActivity(roomId, note);
+  });
+
   store.events.on('closed', ({ roomId, reason }) => {
     for (const socket of Array.from(io.sockets.sockets.values())) {
       if (socket.data.roomId === roomId) {
@@ -762,17 +779,28 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
 
       const input = typeof body.input === 'string' ? body.input : '';
       const videoId = yt.parseVideoLink(input);
-      if (!videoId) throw new ClientError('invalid_link');
-
-      const info = await yt.lookup(videoId);
-
-      // Membership can change while the lookup is in flight.
-      store.requireMember(roomId, sid);
+      if (videoId) {
+        const info = await yt.lookup(videoId);
+        store.requireMember(roomId, sid);
+        const item = store.addToQueue({
+          roomId,
+          sid,
+          videoId: info.videoId,
+          title: info.title,
+          playNext: body.playNext === true,
+          playNow: body.playNow === true,
+        });
+        return { item };
+      }
+      const direct = yt.parseDirectMediaLink ? yt.parseDirectMediaLink(input) : null;
+      if (!direct) throw new ClientError('invalid_link');
       const item = store.addToQueue({
         roomId,
         sid,
-        videoId: info.videoId,
-        title: info.title,
+        videoId: direct.mediaId,
+        title: direct.title,
+        source: direct.source,
+        sourceUrl: direct.url,
         playNext: body.playNext === true,
         playNow: body.playNow === true,
       });
@@ -796,6 +824,115 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
       const itemId = typeof body.itemId === 'string' ? body.itemId : '';
       const direction = body.direction === 'up' ? 'up' : body.direction === 'down' ? 'down' : '';
       return store.moveInQueue({ roomId, sid, itemId, direction });
+    });
+
+    handle(socket, 'host:cohost', (payload) => {
+      need(perSession(socket, 'settings', 30, MINUTE));
+      const body = asObject(payload);
+      const roomId = currentRoomId(socket);
+      const res = store.setCoHost({
+        roomId,
+        sid: socket.data.sid,
+        memberId: typeof body.memberId === 'string' ? body.memberId : '',
+        enabled: Boolean(body.enabled),
+      });
+      emitActivity(roomId, res.isCoHost ? `${res.name} is now a co-host` : `${res.name} is no longer a co-host`);
+      return res;
+    });
+
+    handle(socket, 'queue:mode', (payload) => {
+      need(perSession(socket, 'queue_mod', 30, 10 * SECOND));
+      const body = asObject(payload);
+      const roomId = currentRoomId(socket);
+      return store.setQueueMode({ roomId, sid: socket.data.sid, mode: body.mode });
+    });
+
+    handle(socket, 'queue:vote', (payload) => {
+      need(perSession(socket, 'queue_mod', 30, 10 * SECOND));
+      const body = asObject(payload);
+      const roomId = currentRoomId(socket);
+      return store.voteTrack({ roomId, sid: socket.data.sid, itemId: typeof body.itemId === 'string' ? body.itemId : '' });
+    });
+
+    handle(socket, 'suggest:add', async (payload) => {
+      need(perSession(socket, 'queue', 10, 10 * SECOND));
+      const body = asObject(payload);
+      const roomId = currentRoomId(socket);
+      const sid = socket.data.sid;
+      store.requireMember(roomId, sid);
+      const input = typeof body.input === 'string' ? body.input : '';
+      const videoId = yt.parseVideoLink(input);
+      if (videoId) {
+        const info = await yt.lookup(videoId);
+        store.requireMember(roomId, sid);
+        const suggestion = store.suggestTrack({ roomId, sid, videoId: info.videoId, title: info.title });
+        emitActivity(roomId, `${suggestion.byName} suggested: ${suggestion.title}`);
+        return { suggestion };
+      }
+      const direct = yt.parseDirectMediaLink ? yt.parseDirectMediaLink(input) : null;
+      if (!direct) throw new ClientError('invalid_link');
+      const suggestion = store.suggestTrack({ roomId, sid, videoId: direct.mediaId, title: direct.title, source: direct.source, sourceUrl: direct.url });
+      emitActivity(roomId, `${suggestion.byName} suggested: ${suggestion.title}`);
+      return { suggestion };
+    });
+
+    handle(socket, 'suggest:approve', (payload) => {
+      need(perSession(socket, 'queue_mod', 30, 10 * SECOND));
+      const body = asObject(payload);
+      const roomId = currentRoomId(socket);
+      return store.approveSuggestion({ roomId, sid: socket.data.sid, suggestionId: typeof body.suggestionId === 'string' ? body.suggestionId : '' });
+    });
+
+    handle(socket, 'suggest:dismiss', (payload) => {
+      need(perSession(socket, 'queue_mod', 30, 10 * SECOND));
+      const body = asObject(payload);
+      const roomId = currentRoomId(socket);
+      return store.dismissSuggestion({ roomId, sid: socket.data.sid, suggestionId: typeof body.suggestionId === 'string' ? body.suggestionId : '' });
+    });
+
+    handle(socket, 'queue:import_playlist', async (payload) => {
+      need(perSession(socket, 'queue', 3, MINUTE));
+      need(perIp(socket, 'playlist', 10, HOUR));
+      const body = asObject(payload);
+      const roomId = currentRoomId(socket);
+      const sid = socket.data.sid;
+      store.requireMember(roomId, sid);
+      const playlistId = yt.parsePlaylistLink ? yt.parsePlaylistLink(typeof body.input === 'string' ? body.input : '') : null;
+      if (!playlistId) throw new ClientError('invalid_link');
+      const items = await yt.fetchPlaylist(playlistId, 25);
+      store.requireMember(roomId, sid);
+      let added = 0;
+      for (const it of items) {
+        try {
+          store.addToQueue({ roomId, sid, videoId: it.videoId, title: it.title });
+          added += 1;
+        } catch (err) {
+          if (isCode(err, 'queue_full')) break;
+          throw err;
+        }
+      }
+      emitActivity(roomId, `Imported ${added} tracks from playlist`);
+      return { added };
+    });
+
+    handle(socket, 'poll:create', (payload) => {
+      need(perSession(socket, 'chat', 5, MINUTE));
+      const body = asObject(payload);
+      const roomId = currentRoomId(socket);
+      return { poll: store.createPoll({ roomId, sid: socket.data.sid, question: body.question, options: body.options }) };
+    });
+
+    handle(socket, 'poll:vote', (payload) => {
+      need(perSession(socket, 'chat', 20, 10 * SECOND));
+      const body = asObject(payload);
+      const roomId = currentRoomId(socket);
+      return { poll: store.votePoll({ roomId, sid: socket.data.sid, pollId: body.pollId, optionId: body.optionId }) };
+    });
+
+    handle(socket, 'poll:close', () => {
+      need(perSession(socket, 'chat', 10, MINUTE));
+      const roomId = currentRoomId(socket);
+      return store.closePoll({ roomId, sid: socket.data.sid });
     });
 
     handle(socket, 'skip:vote', () => {

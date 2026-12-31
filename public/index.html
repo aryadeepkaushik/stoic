@@ -6,7 +6,7 @@
   <title>Stoic · Listen together</title>
   <meta name="description" content="Private, invite-only listening rooms using YouTube’s official embedded player.">
   <meta property="og:title" content="Stoic · Same track. Same second.">
-  <meta property="og:description" content="Private, invite-only listening rooms synced with YouTube. No accounts, nothing left behind.">
+  <meta property="og:description" content="Private, invite-only listening rooms synced with YouTube. No accounts, ephemeral rooms.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://stoic-gvok.onrender.com/stoic-wordmark.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -38,15 +38,16 @@
   <link rel="preconnect" href="https://www.youtube.com">
   <link rel="dns-prefetch" href="https://i.ytimg.com">
   <link rel="dns-prefetch" href="https://www.youtube.com">
-  <script src="/theme.js?v=21"></script>
+  <script src="/theme.js?v=23"></script>
   <link rel="preload" as="font" type="font/woff2" href="/fonts/mona-sans-latin-wdth-normal.woff2" crossorigin>
-  <link rel="stylesheet" href="/style.css?v=21">
-  <link rel="stylesheet" href="/patches/settings-modal-fix.css?v=21">
-  <link rel="stylesheet" href="/patches/stoic-ui-upgrade.css?v=21">
+  <link rel="stylesheet" href="/style.css?v=23">
+  <link rel="stylesheet" href="/patches/settings-modal-fix.css?v=23">
+  <link rel="stylesheet" href="/patches/stoic-ui-upgrade.css?v=23">
   <script src="/socket.io/socket.io.js" defer></script>
-  <script src="/app.js?v=21" defer></script>
-  <script src="/effects.js?v=21" defer></script>
-  <script src="/live.js?v=21" defer></script>
+  <script src="/app.js?v=23" defer></script>
+  <script src="/effects.js?v=23" defer></script>
+  <script src="/live.js?v=23" defer></script>
+  <script src="/features.js?v=23" defer></script>
   <script src="https://www.youtube.com/iframe_api" defer></script>
 </head>
 <body>
@@ -117,10 +118,10 @@
       </a>
       <nav class="gal-nav-links" aria-label="Primary">
         <a href="#view-landing">Home</a>
-        <a href="#gal-doors">Player</a>
-        <a href="#gal-doors">Queue</a>
-        <a href="#gal-doors">Chat</a>
-        <a href="#gal-doors">Lyrics</a>
+        <a href="#gal-doors" data-gal-door="player">Player</a>
+        <a href="#gal-doors" data-gal-door="queue">Queue</a>
+        <a href="#gal-doors" data-gal-door="chat">Chat</a>
+        <a href="#gal-doors" data-gal-door="lyrics">Lyrics</a>
         <a href="#gal-story">How it works</a>
       </nav>
       <div class="gal-head-right">
@@ -168,7 +169,7 @@
                 <span id="gal-flip-count" class="gal-notepad-count">01 / 04</span>
               </button>
             </div>
-            <p class="gal-lede">Drop any YouTube link into a private room, share a short code, and hear every beat together on the official embedded player. No accounts, no noise, nothing stored.</p>
+            <p class="gal-lede">Drop any YouTube link into a private room, share a short code, and hear every beat together on the official embedded player. No accounts, no noise, ephemeral rooms.</p>
             <div class="gal-cta-row">
               <button type="button" class="gal-pill gal-pill-solid" data-start="create">
                 <span>Create a room</span>
@@ -186,8 +187,12 @@
               </div>
 
               <div class="gal-carousel-stage" role="group" aria-label="Featured albums">
-                <button type="button" class="gal-carousel-item pos-left" data-carousel-idx="1" data-title="Blonde" data-artist="Frank Ocean" data-vibe="Vibe: Soft Analog" aria-label="Select Blonde by Frank Ocean">
+                <button type="button" class="gal-carousel-item pos-left" data-carousel-idx="1" data-title="Blonde" data-artist="Frank Ocean" data-vibe="Vibe: Soft Analog" aria-pressed="false" aria-label="Select Blonde by Frank Ocean">
                   <img src="/assets/albums/cover-2.jpg?v=21" alt="Blonde — Frank Ocean" width="600" height="600" decoding="async" />
+                  <span class="gal-carousel-overlay" aria-hidden="true">
+                    <span class="gal-carousel-ov-title">Blonde</span>
+                    <span class="gal-carousel-ov-artist">Frank Ocean</span>
+                  </span>
                 </button>
 
                 <button type="button" class="gal-carousel-item pos-center" data-carousel-idx="0" data-title="After Hours" data-artist="The Weeknd" data-vibe="Vibe: Late Night" aria-pressed="true" aria-label="Select After Hours by The Weeknd">
@@ -198,8 +203,12 @@
                   </span>
                 </button>
 
-                <button type="button" class="gal-carousel-item pos-right" data-carousel-idx="2" data-title="Random Access Memories" data-artist="Daft Punk" data-vibe="Vibe: Warm Synth" aria-label="Select Random Access Memories by Daft Punk">
+                <button type="button" class="gal-carousel-item pos-right" data-carousel-idx="2" data-title="Random Access Memories" data-artist="Daft Punk" data-vibe="Vibe: Warm Synth" aria-pressed="false" aria-label="Select Random Access Memories by Daft Punk">
                   <img src="/assets/albums/cover-3.jpg?v=21" alt="Random Access Memories — Daft Punk" width="600" height="600" decoding="async" />
+                  <span class="gal-carousel-overlay" aria-hidden="true">
+                    <span class="gal-carousel-ov-title">Random Access Memories</span>
+                    <span class="gal-carousel-ov-artist">Daft Punk</span>
+                  </span>
                 </button>
               </div>
 
@@ -391,7 +400,6 @@
 
           <div class="gal-footer-bottom">
             <span>&copy; 2026 Stoic. Designed for quiet listening together.</span>
-            <a href="#view-landing">Back to top &uarr;</a>
           </div>
         </div>
       </footer>
@@ -401,6 +409,7 @@
     <section id="view-lobby" class="view" aria-labelledby="lobby-title" hidden>
       <div class="wrap">
         <button id="back-btn" class="btn btn-quiet" type="button">Back</button>
+        <button id="demo-room-btn" class="btn btn-quiet btn-sm" type="button">Try demo room</button>
         <h1 id="lobby-title">Start or join a room</h1>
         <p id="lobby-error" class="form-error" role="alert" hidden></p>
 
@@ -474,6 +483,11 @@
           <div class="stage">
             <div id="player-frame" class="player-frame">
               <div id="player"></div>
+              <audio id="direct-audio-player" class="direct-audio-player" controls preload="metadata" hidden></audio>
+              <div id="soundcloud-card" class="soundcloud-card" hidden>
+                <p id="soundcloud-title" class="player-empty-title">SoundCloud track</p>
+                <a id="soundcloud-link" class="btn btn-secondary btn-sm" href="https://soundcloud.com" target="_blank" rel="noopener noreferrer">Open on SoundCloud</a>
+              </div>
               <div id="reaction-burst" class="reaction-burst" aria-hidden="true"></div>
               <div id="player-empty" class="player-empty">
                 <svg class="empty-mark" width="32" height="32" viewBox="0 0 28 28" aria-hidden="true" focusable="false">
@@ -558,6 +572,7 @@
                 <button id="mute-btn" class="btn btn-quiet btn-sm" type="button" aria-label="Mute">Vol</button>
                 <input id="vol-slider" class="vol-slider" type="range" min="0" max="100" value="100" aria-label="Volume level">
               </div>
+              <button id="focus-mode-btn" class="btn btn-quiet btn-sm" type="button" aria-pressed="false" title="Minimize video for focus">Focus</button>
               <button id="resync-btn" class="btn btn-secondary" type="button" disabled>
                 <svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-sync"/></svg>
                 <span>Resync</span>
@@ -617,17 +632,36 @@
                 </label>
                 <button id="export-btn" class="btn btn-quiet btn-sm" type="button">Export playlist</button>
               </div>
+              <div class="queue-extra-bar" role="group" aria-label="Queue mode and playlists">
+                <div class="queue-mode-group">
+                  <button class="btn btn-quiet btn-sm is-active" type="button" data-queue-mode="normal" aria-pressed="true">Normal</button>
+                  <button class="btn btn-quiet btn-sm" type="button" data-queue-mode="shuffle" aria-pressed="false">Shuffle</button>
+                  <button class="btn btn-quiet btn-sm" type="button" data-queue-mode="upvoted" aria-pressed="false">Upvoted</button>
+                </div>
+                <div class="local-pl-group">
+                  <button id="import-playlist-btn" class="btn btn-quiet btn-sm" type="button" title="Paste a YouTube playlist URL above first">Import PL</button>
+                  <button id="save-local-pl-btn" class="btn btn-quiet btn-sm" type="button">Save</button>
+                  <button id="load-local-pl-btn" class="btn btn-quiet btn-sm" type="button">Load</button>
+                  <button id="import-json-pl-btn" class="btn btn-quiet btn-sm" type="button">JSON</button>
+                  <input id="import-json-pl" type="file" accept="application/json,.json" hidden>
+                </div>
+              </div>
+              <div id="suggestions-box" class="suggestions-box" hidden>
+                <p class="hint">Suggested tracks</p>
+                <ul id="suggestions-list" class="suggestions-list"></ul>
+              </div>
               <ol id="queue" class="queue" aria-label="Queue"></ol>
               <p id="queue-empty" class="empty">Nothing queued yet. Search for a song or paste a YouTube link.</p>
             </section>
 
             <section id="panel-chat" class="panel" role="tabpanel" aria-labelledby="tab-chat" hidden>
+              <div id="chat-poll-box" class="chat-poll-box" hidden></div>
               <div id="chat-log" class="chat-log" role="log" aria-label="Room chat" tabindex="0"></div>
               <p id="typing-note" class="typing-note" role="status" aria-live="polite"></p>
               <form id="chat-form" class="chat-form" novalidate>
                 <label for="chat-input">Message</label>
                 <div class="chat-row">
-                  <input id="chat-input" type="text" maxlength="300" autocomplete="off" spellcheck="false" aria-describedby="chat-error">
+                  <input id="chat-input" type="text" maxlength="300" autocomplete="off" spellcheck="false" placeholder="Message or /help for commands" aria-describedby="chat-error">
                   <button id="chat-btn" class="btn btn-primary" type="submit">Send</button>
                 </div>
                 <p id="chat-error" class="form-error" role="alert" hidden></p>

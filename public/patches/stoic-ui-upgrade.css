@@ -51,6 +51,7 @@ body[data-gallery="dark"] {
 /* Base Surface Override for Gallery Mode */
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 86px;
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -59,7 +60,7 @@ html, body {
   background: var(--gal-wall);
   color: var(--gal-ink);
   font-family: var(--gal-sans);
-  overflow-x: hidden;
+  overflow-x: clip;
   transition: background 0.35s var(--gal-ease), color 0.35s var(--gal-ease);
 }
 
@@ -243,12 +244,14 @@ body[data-gallery="dark"] .gal-time-pill {
 .gal-landing {
   width: 100%;
   padding: 0;
+  overflow-x: clip;
 }
 
 /* Sheet 1: Hero */
 .gal-hero-sheet {
   position: relative;
   z-index: 5;
+  overflow-x: clip;
   background:
     radial-gradient(640px 420px at 78% 108%, rgba(190, 86, 60, 0.14), transparent 72%),
     radial-gradient(520px 380px at 8% 12%, rgba(255, 255, 255, 0.72), transparent 65%),
@@ -276,6 +279,9 @@ body[data-gallery="dark"] .gal-hero-sheet {
   gap: clamp(32px, 5vw, 72px);
   align-items: center;
   padding: 24px 0 48px;
+}
+.gal-hero-grid > * {
+  min-width: 0;
 }
 .gal-eyebrow {
   display: inline-flex;
@@ -1079,6 +1085,7 @@ body[data-gallery="dark"] .gal-baseboard {
 
 /* Hide old redundant site footer when landing gallery footer is shown */
 .site-foot {
+  margin-top: 0;
   background: var(--gal-footer-bg);
   color: var(--gal-footer-muted);
   border-top: 1px solid var(--gal-footer-line);
@@ -1282,6 +1289,18 @@ body[data-gallery="dark"] .gal-baseboard {
 }
 .gal-to-top.is-show { opacity: 1; transform: translateY(0); pointer-events: auto; }
 .gal-to-top.is-on-dark { background: #f4f2ee; color: #141413; }
+.player-error-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: 8px;
+}
+.player-error-actions a {
+  color: inherit;
+  text-decoration: underline;
+  font-size: 0.9em;
+}
 
 /* Command Palette */
 .cmd-backdrop {
@@ -1894,4 +1913,104 @@ body[data-gallery="dark"] .gal-live-pill {
   .gal-carousel-item { width: 158px; height: 158px; }
   .gal-carousel-item.pos-left { transform: translateX(-86px) scale(0.84); }
   .gal-carousel-item.pos-right { transform: translateX(86px) scale(0.84); }
+}
+
+/* ===== Requested Feature Controls (inherits gallery palette, zero redesign) ===== */
+.queue-extra-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.queue-mode-group, .local-pl-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.queue-mode-group .is-active,
+.q-vote-btn.is-voted,
+.poll-opt.is-voted {
+  border-color: var(--gal-ink);
+  font-weight: 600;
+}
+.suggestions-box {
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--gal-line);
+  border-radius: 10px;
+  background: var(--gal-card);
+}
+.suggestions-list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.suggestion-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+.suggestion-actions, .member-mod-controls {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.chat-poll-box {
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--gal-line);
+  border-radius: 12px;
+  background: var(--gal-card);
+}
+.poll-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.poll-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.poll-opt {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+}
+.poll-meta {
+  margin: 6px 0 0;
+}
+.direct-audio-player {
+  position: absolute;
+  inset: auto 16px 16px 16px;
+  width: calc(100% - 32px);
+  z-index: 4;
+}
+.soundcloud-card {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  z-index: 4;
+  background: var(--gal-card);
+}
+/* Compact Focus Mode keeps embed >= 200x200px per YouTube embed policy */
+body.is-focus-mode #view-room .player-frame {
+  max-width: 360px;
+  min-width: 200px;
+  min-height: 200px;
+  aspect-ratio: 16 / 9;
 }
