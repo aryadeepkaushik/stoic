@@ -2395,10 +2395,19 @@
     await runSearch(q, false);
   }
 
-  // Search runs only on Enter or the button, so typing does not use up the search limit.
   function onAddInput() {
     clearTimeout(S.liveSearchTimer);
-    if (!$('add-input').value.trim()) $('results').hidden = true;
+    if (!S.searchEnabled) return;
+    const q = $('add-input').value.trim();
+    if (q.length < LIVE_SEARCH_MIN || q.length > SEARCH_MAX || SEARCH_LINK_RE.test(q) || VIDEO_ID_RE.test(q)) {
+      if (!q) $('results').hidden = true;
+      return;
+    }
+    setStatus('add-error', '');
+    S.liveSearchTimer = setTimeout(() => {
+      const current = $('add-input').value.trim();
+      if (current === q) runSearch(current, true);
+    }, LIVE_SEARCH_DEBOUNCE_MS);
   }
 
   function renderResults(results) {
