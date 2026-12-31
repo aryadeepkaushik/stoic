@@ -384,7 +384,7 @@ test('search is rate limited per IP', async () => {
   await withServer({}, async (app) => {
     const sid = app.sessions.create();
     const statuses = [];
-    for (let i = 0; i < 11; i++) {
+    for (let i = 0; i < 31; i++) {
       const res = await fetch(`${app.base}/api/search?q=lofi`, {
         headers: { 'X-Stoic': '1', Cookie: `stoic_sid=${sid}` },
       });
@@ -392,8 +392,8 @@ test('search is rate limited per IP', async () => {
       await res.text();
     }
     assert.equal(statuses[0], 200);
-    assert.equal(statuses[9], 200);
-    assert.equal(statuses[10], 429);
+    assert.equal(statuses[29], 200);
+    assert.equal(statuses[30], 429);
   });
 });
 

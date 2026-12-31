@@ -453,7 +453,8 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
       } else {
         const status = err && Number.isInteger(err.status) ? err.status : 0;
         const reason = err && typeof err.reason === 'string' ? err.reason : 'unknown';
-        console.error(`[stoic] search: upstream status=${status} reason=${reason}`);
+        const detail = err && typeof err.detail === 'string' && err.detail ? ` msg=${JSON.stringify(err.detail)}` : '';
+        console.error(`[stoic] search: upstream status=${status} reason=${reason}${detail}`);
         if (reason === 'quotaExceeded' || reason === 'dailyLimitExceeded') {
           res.status(429).json({ error: 'search_quota' });
         } else {

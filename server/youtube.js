@@ -37,6 +37,7 @@ class YouTubeError extends Error {
     if (meta && typeof meta === 'object') {
       if (Number.isInteger(meta.status)) this.status = meta.status;
       if (typeof meta.reason === 'string') this.reason = meta.reason;
+      if (typeof meta.detail === 'string') this.detail = meta.detail;
     }
   }
 }
@@ -138,6 +139,7 @@ function createYouTubeService({ apiKey = '', fetchImpl = globalThis.fetch, now =
       if (!response || !response.ok) {
         const status = response ? response.status : 0;
         let reason = `http_${status}`;
+        let detail = '';
         try {
           const errText = await response.text();
           const parsed = JSON.parse(errText);
@@ -147,8 +149,19 @@ function createYouTubeService({ apiKey = '', fetchImpl = globalThis.fetch, now =
           if (typeof apiReason === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(apiReason)) {
             reason = apiReason;
           }
+          const rawMsg = parsed && parsed.error && typeof parsed.error.message === 'string'
+            ? parsed.error.message
+            : '';
+          if (rawMsg) {
+            detail = rawMsg
+              .replace(/AIza[0-9A-Za-z_-]+/g, '[redacted]')
+              .replace(/https?:\/\/\S+/g, '[url]')
+              .replace(/[\r\n]+/g, ' ')
+              .slice(0, 140)
+              .trim();
+          }
         } catch {}
-        throw new YouTubeError('upstream', { status, reason });
+        throw new YouTubeError('upstream', { status, reason, detail });
       }
       const text = await response.text();
       if (typeof text !== 'string' || text.length > MAX_RESPONSE_CHARS) {
