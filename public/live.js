@@ -11,13 +11,13 @@
   function updateSyncState() {
     if (!syncEl) return;
     const text = (syncEl.textContent || '').toLowerCase();
+    let next = 'idle';
     if (/drift|behind|ahead|off by|wait|resync/.test(text) && !/nothing to sync/.test(text)) {
-      syncEl.dataset.syncState = 'drifted';
+      next = 'drifted';
     } else if (/in sync|synced|playing|paused|live/.test(text)) {
-      syncEl.dataset.syncState = 'synced';
-    } else {
-      syncEl.dataset.syncState = 'idle';
+      next = 'synced';
     }
+    if (syncEl.dataset.syncState !== next) syncEl.dataset.syncState = next;
   }
   if (syncEl) {
     updateSyncState();
@@ -59,8 +59,13 @@
     new MutationObserver(syncDisabled).observe(ob, { attributes: true, attributeFilter: ['disabled'] });
   }
 
+  let lastMediaKey = '';
   function updateMediaSession(title, artist, thumbSrc) {
     if (!('mediaSession' in navigator) || typeof MediaMetadata !== 'function') return;
+    const key = title + '\0' + artist + '\0' + thumbSrc;
+    if (key === lastMediaKey) return;
+    lastMediaKey = key;
+
     if (!title || /nothing queued/i.test(title)) {
       navigator.mediaSession.metadata = null;
       return;
@@ -92,7 +97,9 @@
     bindAction('nexttrack', '#skip-btn');
   }
 
-  function syncDock() {
+  let dockRaf = 0;
+  function syncDockNow() {
+    dockRaf = 0;
     const roomView = $('#view-room');
     const inRoom = roomView && !roomView.hidden;
     const title = (nowTitle?.textContent || '').trim();
@@ -122,8 +129,13 @@
     updateMediaSession(hasTrack ? title : '', by, thumbSrc);
   }
 
-  syncDock();
-  const roomObs = new MutationObserver(syncDock);
+  function scheduleSyncDock() {
+    if (dockRaf) return;
+    dockRaf = requestAnimationFrame(syncDockNow);
+  }
+
+  syncDockNow();
+  const roomObs = new MutationObserver(scheduleSyncDock);
   for (const el of [$('#view-room'), nowTitle, nowBy, nowThumb, elapsedEl, totalEl, progressFill]) {
     if (el) roomObs.observe(el, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'src', 'style'] });
   }
@@ -157,38 +169,4 @@
   if (error) new MutationObserver(() => {
     if (error.textContent.trim()) play($('#join-form'), [0, -8, 8, -5, 0].map((x) => ({ transform: `translateX(${x}px)` })));
   }).observe(error, { childList: true, characterData: true, subtree: true });
-
-  if (!window.gsap || !window.ScrollTrigger) return;
-  gsap.registerPlugin(ScrollTrigger);
-
-  document.querySelectorAll('.figure-value').forEach((node) => {
-    const final = node.textContent;
-    const target = parseInt(final, 10);
-    if (!target) return;
-    const n = { v: 0 };
-    gsap.to(n, { v: target, duration: 1.2, ease: 'power2.out',
-      scrollTrigger: { trigger: node, start: 'top 90%', once: true },
-      onUpdate: () => { node.textContent = Math.round(n.v) + final.replace(/^\d+/, ''); } });
-  });
-
-  const steps = $('.steps');
-  if (!steps) return;
-  const line = document.createElement('div');
-  line.className = 'steps-line';
-  line.setAttribute('aria-hidden', 'true');
-  const demo = document.createElement('div');
-  demo.className = 'sync-demo';
-  demo.setAttribute('aria-hidden', 'true');
-  for (let i = 0; i < 3; i++) {
-    const track = document.createElement('i');
-    track.append(document.createElement('b'));
-    demo.append(track);
-  }
-  steps.before(line);
-  steps.after(demo);
-  const caption = document.createElement('p');
-  caption.textContent = 'Everyone hears the same moment.';
-  demo.after(caption);
-  gsap.fromTo(line, { scaleX: 0 }, { scaleX: 1, ease: 'none',
-    scrollTrigger: { trigger: steps, start: 'top 85%', end: 'top 40%', scrub: true } });
 })();

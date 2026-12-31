@@ -1,7 +1,19 @@
 'use strict';
 
-const CACHE_NAME = 'stoic-shell-v13';
-const SHELL_ASSETS = ['/', '/style.css', '/patches/settings-modal-fix.css', '/patches/stoic-ui-upgrade.css', '/app.js', '/theme.js', '/effects.js', '/live.js', '/favicon.svg', '/manifest.json'];
+const CACHE_NAME = 'stoic-shell-v14';
+const SHELL_ASSETS = [
+  '/',
+  '/style.css',
+  '/patches/settings-modal-fix.css',
+  '/patches/stoic-ui-upgrade.css',
+  '/app.js',
+  '/theme.js',
+  '/effects.js',
+  '/live.js',
+  '/favicon.svg',
+  '/manifest.json',
+  '/fonts/mona-sans-latin-wdth-normal.woff2',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -23,15 +35,54 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/socket.io/')) return;
-  event.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res.ok && res.type === 'basic') {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
-        }
-        return res;
+
+  // Immutable font files: cache-first
+  if (url.pathname.startsWith('/fonts/')) {
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((res) => {
+          if (res.ok && res.type === 'basic') {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
+          }
+          return res;
+        });
       })
-      .catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  // Navigation requests (HTML): network-first with fast cache fallback
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res.ok && res.type === 'basic') {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then((c) => c || caches.match('/')))
+    );
+    return;
+  }
+
+  // Static shell assets (CSS/JS/SVG/JSON): stale-while-revalidate for instant loads
+  event.respondWith(
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.match(req).then((cached) => {
+        const network = fetch(req)
+          .then((res) => {
+            if (res.ok && res.type === 'basic') {
+              cache.put(req, res.clone()).catch(() => {});
+            }
+            return res;
+          })
+          .catch(() => cached);
+        return cached || network;
+      })
+    )
   );
 });

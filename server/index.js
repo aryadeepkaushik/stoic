@@ -1,7 +1,9 @@
 'use strict';
 
+const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
+const zlib = require('node:zlib');
 const express = require('express');
 const helmet = require('helmet');
 const { Server } = require('socket.io');
@@ -194,7 +196,75 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
   });
 
   app.use(express.json({ limit: '4kb' }));
-  app.use(express.static(PUBLIC_DIR, { dotfiles: 'ignore' }));
+  // Lightweight built-in gzip compression for static text assets (zero extra dependencies)
+  const gzipCache = new Map();
+  const COMPRESSIBLE_EXT = new Set(['.html', '.css', '.js', '.svg', '.json', '.xml', '.txt']);
+  const MIME_TYPES = {
+    '.html': 'text/html; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.js': 'application/javascript; charset=utf-8',
+    '.svg': 'image/svg+xml',
+    '.json': 'application/json; charset=utf-8',
+    '.xml': 'application/xml; charset=utf-8',
+    '.txt': 'text/plain; charset=utf-8',
+  };
+
+  function cacheControlFor(filePath) {
+    const rel = path.relative(PUBLIC_DIR, filePath).replace(/\\/g, '/');
+    if (rel.startsWith('fonts/')) return 'public, max-age=31536000, immutable';
+    if (rel === 'sw.js' || rel.endsWith('.html')) return 'no-cache';
+    if (rel.endsWith('.css') || rel.endsWith('.js') || rel.endsWith('.svg') || rel.endsWith('.png')) {
+      return 'public, max-age=3600';
+    }
+    return 'public, max-age=300';
+  }
+
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    const accept = String(req.headers['accept-encoding'] || '');
+    if (!accept.includes('gzip')) return next();
+    let reqPath = req.path === '/' ? '/index.html' : req.path;
+    const ext = path.extname(reqPath).toLowerCase();
+    if (!COMPRESSIBLE_EXT.has(ext)) return next();
+
+    const safeRel = path.normalize(reqPath).replace(/^(\.\.(\/|\\|$))+/, '');
+    const fullPath = path.join(PUBLIC_DIR, safeRel);
+    if (!fullPath.startsWith(PUBLIC_DIR + path.sep)) return next();
+
+    fs.stat(fullPath, (statErr, stat) => {
+      if (statErr || !stat.isFile()) return next();
+      const cacheKey = `${fullPath}:${stat.mtimeMs}:${stat.size}`;
+      const cc = cacheControlFor(fullPath);
+
+      const sendBuf = (buf) => {
+        res.setHeader('Content-Type', MIME_TYPES[ext] || 'application/octet-stream');
+        res.setHeader('Content-Encoding', 'gzip');
+        res.setHeader('Vary', 'Accept-Encoding');
+        res.setHeader('Cache-Control', cc);
+        res.setHeader('Content-Length', buf.length);
+        if (req.method === 'HEAD') return res.status(200).end();
+        return res.status(200).end(buf);
+      };
+
+      if (gzipCache.has(cacheKey)) return sendBuf(gzipCache.get(cacheKey));
+      fs.readFile(fullPath, (readErr, raw) => {
+        if (readErr) return next();
+        zlib.gzip(raw, { level: 6 }, (gzErr, gz) => {
+          if (gzErr) return next();
+          if (gzipCache.size > 64) gzipCache.clear();
+          gzipCache.set(cacheKey, gz);
+          return sendBuf(gz);
+        });
+      });
+    });
+  });
+
+  app.use(express.static(PUBLIC_DIR, {
+    dotfiles: 'ignore',
+    setHeaders(res, filePath) {
+      res.setHeader('Cache-Control', cacheControlFor(filePath));
+    },
+  }));
 
   app.get('/health', (_req, res) => {
     res.status(200).json({ ok: true });

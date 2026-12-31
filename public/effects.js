@@ -2,38 +2,34 @@
 
 (function () {
   var prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var landing = document.getElementById('view-landing');
+
+  function isLandingVisible() {
+    return !document.hidden && (!landing || !landing.hidden);
+  }
 
   /* 1. Restore saved gallery lighting (light/dark) without clashing with theme.js accent */
   try {
     var savedGal = localStorage.getItem('stoic-gallery');
-    if (savedGal === 'dark' || savedGal === 'light') {
-      document.body.setAttribute('data-gallery', savedGal);
-    } else {
-      document.body.setAttribute('data-gallery', 'light');
-    }
+    document.body.setAttribute('data-gallery', savedGal === 'dark' ? 'dark' : 'light');
   } catch (e) {
     document.body.setAttribute('data-gallery', 'light');
   }
 
-  /* 2. Optional Lenis smooth scrolling */
-  if (!prefersReduced && typeof window.Lenis === 'function') {
-    try {
-      var lenis = new window.Lenis({ duration: 1.05, smoothWheel: true });
-      function raf(t) {
-        lenis.raf(t);
-        requestAnimationFrame(raf);
-      }
-      requestAnimationFrame(raf);
-    } catch (e) { /* safe fallback */ }
-  }
+  /* 2. Native smooth scrolling (no perpetual Lenis rAF loop or wheel hijacking) */
 
-  /* 3. Live local time pill & footer clock */
+  /* 3. Live local time pill & footer clock (pauses when tab hidden) */
+  var navClock = document.getElementById('gal-live-clock');
+  var footClock = document.getElementById('gal-footer-clock');
+  var lastMinuteKey = '';
   function updateClock() {
+    if (document.hidden) return;
     var now = new Date();
+    var minuteKey = now.getHours() + ':' + now.getMinutes() + ':' + now.getDate();
+    if (minuteKey === lastMinuteKey) return;
+    lastMinuteKey = minuteKey;
     var timeStr = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     var dateStr = now.toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' });
-    var navClock = document.getElementById('gal-live-clock');
-    var footClock = document.getElementById('gal-footer-clock');
     if (navClock) navClock.textContent = 'Local time ' + timeStr + ' · ' + dateStr;
     if (footClock) footClock.textContent = 'Local time ' + timeStr;
   }
@@ -53,8 +49,9 @@
     }
     if (pullCord && !prefersReduced) {
       pullCord.classList.remove('is-swinging');
-      void pullCord.offsetWidth;
-      pullCord.classList.add('is-swinging');
+      requestAnimationFrame(function () {
+        pullCord.classList.add('is-swinging');
+      });
     }
   }
   if (pullCord) {
@@ -64,14 +61,16 @@
     }
   }
 
-  /* 5. Spiral-bound flip notepad */
+  /* 5. Spiral-bound flip notepad (pauses when off landing or tab hidden) */
   var modes = ['Late-night lo-fi', 'Watch parties', 'Study sessions', 'Album drops'];
   var modeIdx = 0;
   var flipCard = document.getElementById('gal-flip-card');
   var flipText = document.getElementById('gal-flip-text');
   var flipCount = document.getElementById('gal-flip-count');
-  function cycleMode() {
+  var flipInView = true;
+  function cycleMode(force) {
     if (!flipCard || !flipText || !flipCount) return;
+    if (!force && (!isLandingVisible() || !flipInView)) return;
     flipCard.classList.add('is-flipping');
     setTimeout(function () {
       modeIdx = (modeIdx + 1) % modes.length;
@@ -81,74 +80,112 @@
     }, 180);
   }
   if (flipCard) {
-    flipCard.addEventListener('click', cycleMode);
-    if (!prefersReduced) setInterval(cycleMode, 3800);
+    flipCard.addEventListener('click', function () { cycleMode(true); });
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (entries) {
+        flipInView = entries[0] ? entries[0].isIntersecting : true;
+      }, { threshold: 0.05 }).observe(flipCard);
+    }
+    if (!prefersReduced) setInterval(function () { cycleMode(false); }, 3800);
   }
 
-  /* 6. Interactive turntable vinyl card */
+  /* 6. Interactive turntable vinyl card (GPU transform progress + pauses offscreen/hidden) */
   var vinylDisc = document.getElementById('gal-vinyl-disc');
   var tonearm = document.getElementById('gal-tonearm');
   var vinylToggle = document.getElementById('gal-vinyl-toggle');
   var progFill = document.getElementById('gal-prog-fill');
   var timeNow = document.getElementById('gal-time-now');
   var playing = !prefersReduced;
+  var vinylInView = true;
   var sec = 102;
   var total = 243;
 
-  if (vinylDisc && !playing) {
-    vinylDisc.classList.add('is-paused');
-    if (tonearm) tonearm.classList.add('is-lifted');
-    if (vinylToggle) vinylToggle.textContent = '▶';
+  function syncVinylState() {
+    var active = playing && isLandingVisible() && vinylInView;
+    if (vinylDisc) vinylDisc.classList.toggle('is-paused', !active);
+    if (tonearm) tonearm.classList.toggle('is-lifted', !playing);
+  }
+
+  if (vinylDisc) {
+    if (!playing && vinylToggle) vinylToggle.textContent = '▶';
+    syncVinylState();
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (entries) {
+        vinylInView = entries[0] ? entries[0].isIntersecting : true;
+        syncVinylState();
+      }, { threshold: 0.05 }).observe(vinylDisc);
+    }
   }
   if (vinylToggle && vinylDisc) {
     vinylToggle.addEventListener('click', function () {
       playing = !playing;
-      vinylDisc.classList.toggle('is-paused', !playing);
-      if (tonearm) tonearm.classList.toggle('is-lifted', !playing);
+      syncVinylState();
       vinylToggle.textContent = playing ? '❚❚' : '▶';
       vinylToggle.setAttribute('aria-label', playing ? 'Pause vinyl preview' : 'Play vinyl preview');
     });
   }
   setInterval(function () {
-    if (!playing || !progFill || !timeNow) return;
+    if (!playing || !isLandingVisible() || !vinylInView || !progFill || !timeNow) return;
     sec = (sec + 1) % total;
-    progFill.style.width = ((sec / total) * 100) + '%';
+    progFill.style.transform = 'scaleX(' + (sec / total).toFixed(4) + ')';
     var m = Math.floor(sec / 60);
     var s = String(sec % 60).padStart(2, '0');
     timeNow.textContent = m + ':' + s;
   }, 1000);
 
-  /* 7. Sticky header state, scroll progress bar & adaptive scroll-to-top */
+  document.addEventListener('visibilitychange', function () {
+    syncVinylState();
+    if (!document.hidden) updateClock();
+  });
+
+  /* 7. Sticky header state, GPU scroll progress bar & IntersectionObserver footer check */
   var head = document.querySelector('.site-head');
   var scrollBar = document.getElementById('scroll-progress');
   var toTop = document.getElementById('gal-to-top');
   var footSheet = document.querySelector('.gal-footer-sheet');
+  var scrollTicking = false;
+  var cachedMaxScroll = 0;
 
-  function onScroll() {
+  function measureScrollMax() {
+    cachedMaxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  }
+  measureScrollMax();
+  window.addEventListener('resize', measureScrollMax, { passive: true });
+
+  if (toTop && footSheet && 'IntersectionObserver' in window) {
+    new IntersectionObserver(function (entries) {
+      var onDark = entries[0] ? entries[0].isIntersecting : false;
+      toTop.classList.toggle('is-on-dark', onDark);
+    }, { rootMargin: '0px 0px -60px 0px', threshold: 0 }).observe(footSheet);
+  }
+
+  function updateScrollUI() {
+    scrollTicking = false;
     var y = window.scrollY || 0;
     if (head) head.classList.toggle('is-scrolled', y > 24);
     if (scrollBar) {
-      var max = document.documentElement.scrollHeight - window.innerHeight;
-      var pct = max > 0 ? Math.min(100, (y / max) * 100) : 0;
-      scrollBar.style.width = pct + '%';
+      var max = cachedMaxScroll || Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      var ratio = max > 0 ? Math.min(1, Math.max(0, y / max)) : 0;
+      scrollBar.style.transform = 'scaleX(' + ratio.toFixed(4) + ')';
     }
     if (toTop) {
       toTop.classList.toggle('is-show', y > 480);
-      if (footSheet) {
-        var r = footSheet.getBoundingClientRect();
-        toTop.classList.toggle('is-on-dark', r.top < window.innerHeight - 60);
-      }
     }
   }
+  function onScroll() {
+    if (scrollTicking) return;
+    scrollTicking = true;
+    requestAnimationFrame(updateScrollUI);
+  }
   window.addEventListener('scroll', onScroll, { passive: true });
-  onScroll();
+  updateScrollUI();
   if (toTop) {
     toTop.addEventListener('click', function () {
       window.scrollTo({ top: 0, behavior: prefersReduced ? 'auto' : 'smooth' });
     });
   }
 
-  /* 8. Scroll-linked sticky timeline */
+  /* 8. Scroll-linked sticky timeline (GPU scaleX/scaleY transforms) */
   var tItems = Array.prototype.slice.call(document.querySelectorAll('.gal-t-item'));
   var storyNum = document.getElementById('gal-story-num');
   var storyPhase = document.getElementById('gal-story-phase');
@@ -168,9 +205,9 @@
         if (storyNum) storyNum.textContent = el.getAttribute('data-num') || '01';
         if (storyPhase) storyPhase.textContent = el.getAttribute('data-phase') || '';
         if (storyCounter) storyCounter.textContent = '0' + (idx + 1) + ' / 0' + tItems.length;
-        var pct = (((idx + 1) / tItems.length) * 100) + '%';
-        if (storyBar) storyBar.style.width = pct;
-        if (railFill) railFill.style.height = pct;
+        var ratio = ((idx + 1) / tItems.length).toFixed(4);
+        if (storyBar) storyBar.style.transform = 'scaleX(' + ratio + ')';
+        if (railFill) railFill.style.transform = 'scaleY(' + ratio + ')';
       });
     }, { rootMargin: '-38% 0px -42% 0px', threshold: 0.1 });
     tItems.forEach(function (el) { io.observe(el); });
@@ -283,30 +320,25 @@
     });
   }
 
-  /* 10. Command palette (Ctrl+K / Cmd+K) */
+  /* 10. Escape handling & landing command palette actions (no Cmd+K collision with app.js) */
   var palette = document.getElementById('cmd-palette');
-  function togglePalette(force) {
-    if (!palette) return;
-    var show = typeof force === 'boolean' ? force : palette.hidden;
-    palette.hidden = !show;
+  function closePalette() {
+    if (palette) palette.hidden = true;
   }
   window.addEventListener('keydown', function (e) {
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-      e.preventDefault();
-      togglePalette();
-    } else if (e.key === 'Escape') {
-      togglePalette(false);
+    if (e.key === 'Escape') {
+      closePalette();
       closeGalModal();
     }
   });
   if (palette) {
     palette.addEventListener('click', function (e) {
-      if (e.target === palette) togglePalette(false);
+      if (e.target === palette) closePalette();
     });
     palette.querySelectorAll('[data-cmd]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var cmd = btn.getAttribute('data-cmd');
-        togglePalette(false);
+        closePalette();
         if (cmd === 'create') {
           var c = document.querySelector('[data-start="create"]');
           if (c) c.click();

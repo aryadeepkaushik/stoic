@@ -49,12 +49,18 @@ body[data-gallery="dark"] {
 }
 
 /* Base Surface Override for Gallery Mode */
+html {
+  scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
 html, body {
   background: var(--gal-wall);
   color: var(--gal-ink);
   font-family: var(--gal-sans);
   overflow-x: hidden;
-  transition: background 0.45s var(--gal-ease), color 0.45s var(--gal-ease);
+  transition: background 0.35s var(--gal-ease), color 0.35s var(--gal-ease);
 }
 
 /* Ensure header sits cleanly as a warm glass top bar */
@@ -66,12 +72,12 @@ html, body {
   z-index: 60;
   background: transparent;
   border-bottom: 1px solid transparent;
-  transition: background 0.35s ease, backdrop-filter 0.35s ease, border-color 0.35s ease;
+  transition: background 0.25s ease, border-color 0.25s ease;
 }
 .site-head.is-scrolled {
   background: rgba(244, 242, 238, 0.84);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border-bottom-color: var(--gal-line);
 }
 body[data-gallery="dark"] .site-head.is-scrolled {
@@ -130,11 +136,15 @@ body[data-gallery="dark"] .gal-time-pill {
   position: absolute;
   bottom: 0;
   left: 0;
+  right: 0;
   height: 2px;
-  width: 0%;
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(0);
   background: var(--gal-ink);
   opacity: 0.35;
   pointer-events: none;
+  will-change: transform;
 }
 
 /* Status Dot */
@@ -445,6 +455,7 @@ body[data-gallery="dark"] .gal-pill-ghost:hover { background: rgba(242, 239, 233
 }
 body[data-gallery="dark"] .gal-sync-badge { color: #54d199; }
 .gal-turntable {
+  contain: layout paint;
   aspect-ratio: 1 / 0.92;
   border-radius: 18px;
   background: radial-gradient(circle at 50% 44%, #312f2b 0%, #1c1b18 72%);
@@ -567,10 +578,12 @@ body[data-gallery="dark"] .gal-sync-badge { color: #54d199; }
 }
 .gal-prog-fill {
   height: 100%;
-  width: 42%;
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(0.42);
   background: var(--gal-ink);
   border-radius: 999px;
-  transition: width 0.25s linear;
+  transition: transform 0.25s linear;
 }
 .gal-prog-times {
   display: flex;
@@ -624,6 +637,8 @@ body[data-gallery="dark"] .gal-sync-badge { color: #54d199; }
 .gal-doors-section {
   position: relative;
   z-index: 2;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 760px;
   background:
     radial-gradient(600px 420px at 14% 92%, rgba(226, 165, 128, 0.22), transparent 68%),
     var(--gal-wall);
@@ -669,11 +684,10 @@ body[data-gallery="dark"] .gal-sync-badge { color: #54d199; }
   background: none;
   border: 0;
   padding: 0;
-  transition: opacity 0.35s ease, filter 0.35s ease;
+  transition: opacity 0.25s ease;
 }
 .gal-doors-stage:hover .gal-door-slot:not(:hover) {
   opacity: 0.56;
-  filter: saturate(0.72);
 }
 .gal-door-spot {
   position: absolute;
@@ -916,9 +930,11 @@ body[data-gallery="dark"] .gal-baseboard {
   top: 0;
   left: 0;
   width: 100%;
-  height: 25%;
+  height: 100%;
+  transform-origin: top center;
+  transform: scaleY(0.25);
   background: var(--gal-ink);
-  transition: height 0.25s ease-out;
+  transition: transform 0.25s ease-out;
 }
 .gal-t-item {
   position: relative;
@@ -969,6 +985,8 @@ body[data-gallery="dark"] .gal-baseboard {
 .gal-footer-sheet {
   position: relative;
   z-index: 6;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 620px;
   background: var(--gal-footer-bg);
   color: var(--gal-footer-ink);
   border-radius: var(--gal-sheet-radius) var(--gal-sheet-radius) 0 0;
@@ -1084,8 +1102,8 @@ body[data-gallery="dark"] .gal-baseboard {
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 18px;
   overflow: hidden;
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   box-shadow: 0 22px 48px -18px rgba(0, 0, 0, 0.55);
 }
 .mini-dock-progress {
@@ -1177,7 +1195,7 @@ body[data-gallery="dark"] .gal-baseboard {
   inset: 0;
   z-index: 120;
   background: rgba(15, 14, 12, 0.56);
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
