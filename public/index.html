@@ -42,6 +42,7 @@
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/patches/settings-modal-fix.css">
   <link rel="stylesheet" href="/patches/stoic-ui-upgrade.css">
+  <link rel="stylesheet" href="/patches/room.css">
   <script src="/socket.io/socket.io.js" defer></script>
   <script src="/app.js" defer></script>
   <script src="/vendor/gsap.min.js" defer></script>
@@ -129,69 +130,139 @@
       </div>
     </noscript>
 
-    <!-- Landing -->
+    <!-- Landing (Flagship Layout — CSP-safe, wired to app.js) -->
     <section id="view-landing" class="view" aria-labelledby="landing-title">
-      <div class="wrap hero">
-        <div class="hero-text">
-          <p class="eyebrow">Invite-only listening</p>
-          <h1 id="landing-title">Same track. <span class="hero-accent">Same second.</span> Zero noise.</h1>
-          <p class="lede">Drop a link. Send the room. Play in sync with zero sign-ups and nothing left behind.</p>
-          <div class="actions">
-            <button class="btn btn-primary" type="button" data-start="create">Start a room</button>
-            <button class="btn btn-secondary" type="button" data-start="join">Join a room</button>
-          </div>
+      <div class="wrap hero hero-flagship">
+        <div class="coord-row" aria-hidden="true">
+          <span>01 / Synced Listening Rooms</span>
+          <span class="coord-meta">YouTube IFrame Official</span>
         </div>
 
-        <div class="hero-viz" aria-hidden="true">
-          <div class="viz-bars">
-            <span></span><span></span><span></span><span></span>
-            <span></span><span></span><span></span><span></span>
-            <span></span><span></span><span></span><span></span>
+        <div class="hero-grid">
+          <div class="hero-text">
+            <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span><span>Invite-only · Zero accounts</span></p>
+            <h1 id="landing-title">
+              <span class="h-line">Same track.</span>
+              <span class="h-line hero-accent">Same second.</span>
+              <span class="h-line">Zero noise.</span>
+            </h1>
+            <p class="lede">Drop a link. Share the room. Play in sync with friends through YouTube’s official player—with nothing tracked and nothing left behind.</p>
+            <div class="actions">
+              <button class="btn btn-primary" type="button" data-start="create">Start a room →</button>
+              <button class="btn btn-secondary" type="button" data-start="join">Join with code</button>
+            </div>
+            <ul class="figures hero-specs">
+              <li>
+                <span class="figure-value">24H</span>
+                <span class="figure-label">Invite lifetime</span>
+              </li>
+              <li>
+                <span class="figure-value">10</span>
+                <span class="figure-label">People per room</span>
+              </li>
+              <li>
+                <span class="figure-value">0</span>
+                <span class="figure-label">Sign-ups needed</span>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Interactive Live Room Preview Stage -->
+          <div class="stage-beam" aria-label="Preview of a Stoic listening room">
+            <div class="stage-card">
+              <div class="stage-head">
+                <span class="room-id-pill">
+                  <span class="live-dot" aria-hidden="true"></span>
+                  <span>LATE-NIGHT-DRIVE</span>
+                </span>
+                <span class="sync-badge">SYNC ±0.03s</span>
+              </div>
+
+              <div class="stage-tabs" role="tablist" aria-label="Room preview tabs">
+                <button type="button" class="stage-tab is-active" role="tab" aria-selected="true" data-stage-tab="player">Player</button>
+                <button type="button" class="stage-tab" role="tab" aria-selected="false" data-stage-tab="queue">Queue</button>
+                <button type="button" class="stage-tab" role="tab" aria-selected="false" data-stage-tab="chat">Chat</button>
+                <button type="button" class="stage-tab" role="tab" aria-selected="false" data-stage-tab="lyrics">Lyrics</button>
+              </div>
+
+              <div class="stage-body">
+                <div class="stage-pane is-active" data-stage-pane="player">
+                  <div class="viz-stage">
+                    <div class="viz-bars" aria-hidden="true">
+                      <span></span><span></span><span></span><span></span>
+                      <span></span><span></span><span></span><span></span>
+                      <span></span><span></span><span></span><span></span>
+                    </div>
+                  </div>
+                  <div class="stage-track">
+                    <span class="stage-track-title">Midnight City (Synced)</span>
+                    <span class="stage-track-meta">Official YouTube embed · 4 listeners live</span>
+                  </div>
+                  <div class="stage-bar" aria-hidden="true"><span class="stage-bar-fill"></span></div>
+                </div>
+
+                <div class="stage-pane" data-stage-pane="queue" hidden>
+                  <div class="stage-list-item"><span>01</span><strong>Midnight City</strong><em>Now</em></div>
+                  <div class="stage-list-item"><span>02</span><strong>Nightcall</strong><em>Up next</em></div>
+                  <div class="stage-list-item"><span>03</span><strong>After Dark</strong><em>Queued</em></div>
+                  <div class="stage-list-item"><span>04</span><strong>Resonance</strong><em>Queued</em></div>
+                </div>
+
+                <div class="stage-pane" data-stage-pane="chat" hidden>
+                  <div class="stage-msg"><strong>Aria</strong><span>This transition hits every time</span></div>
+                  <div class="stage-msg"><strong>Dev</strong><span>Queued Nightcall next</span></div>
+                  <div class="stage-msg"><strong>Mina</strong><span>Audio is dead in sync</span></div>
+                </div>
+
+                <div class="stage-pane" data-stage-pane="lyrics" hidden>
+                  <p class="stage-lyric">Waiting in a car</p>
+                  <p class="stage-lyric is-now">Waiting for a ride in the dark</p>
+                  <p class="stage-lyric">The night city grows</p>
+                  <p class="stage-lyric">Look at the horizon glow</p>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
-
-      <div class="wrap">
-        <ul class="figures">
-          <li>
-            <span class="figure-value">24H</span>
-            <span class="figure-label">Invite link lifetime</span>
-          </li>
-          <li>
-            <span class="figure-value">10</span>
-            <span class="figure-label">People in a room</span>
-          </li>
-          <li>
-            <span class="figure-value">0</span>
-            <span class="figure-label">Accounts needed</span>
-          </li>
-        </ul>
       </div>
 
       <section class="how" aria-labelledby="how-title">
         <div class="wrap">
-          <h2 id="how-title">How it works</h2>
-          <ol class="steps">
+          <div class="section-head">
+            <span class="section-tag">02 / How it works</span>
+            <h2 id="how-title">Three steps. Zero friction.</h2>
+          </div>
+          <ol class="steps bento-steps">
             <li>
+              <span class="step-num">01</span>
               <h3>Start a room</h3>
-              <p>Create a private room. You become its host.</p>
+              <p>Create a private listening room in one click. You become its host with optional host-only controls.</p>
             </li>
             <li>
+              <span class="step-num">02</span>
               <h3>Share the invite</h3>
-              <p>Send the invite link to the people you want to listen with. Links last 24 hours, and the host can replace them at any time.</p>
+              <p>Send the invite link or QR code. Links expire after 24 hours, are stored as SHA-256 hashes, and can be rotated anytime.</p>
             </li>
             <li>
+              <span class="step-num">03</span>
               <h3>Listen together</h3>
-              <p>Everyone plays the same video through their own YouTube player. Sync is approximate, so press Resync if the timing drifts.</p>
+              <p>Everyone plays the same video through their own official YouTube player, with drift checks and a one-tap Resync button.</p>
             </li>
           </ol>
         </div>
       </section>
 
       <section class="band" aria-labelledby="band-title">
-        <div class="wrap">
-          <h2 id="band-title">YouTube’s own player. Nothing hidden, nothing downloaded.</h2>
-          <p>Stoic does not download, store, cache, or re-host video or audio. Each listener’s browser loads YouTube’s official embedded player, and YouTube’s controls, branding, and any ads appear as YouTube provides them.</p>
+        <div class="wrap band-grid">
+          <div>
+            <span class="section-tag">03 / Privacy &amp; Security</span>
+            <h2 id="band-title">YouTube’s own player. Nothing hidden, nothing downloaded.</h2>
+            <p>Stoic does not download, store, cache, or re-host video or audio. Every listener loads YouTube’s official embedded player, backed by strict CSP, HSTS, rate limiting, and invite-only rooms held in memory.</p>
+          </div>
+          <div class="band-cta">
+            <button class="btn btn-primary" type="button" data-start="create">Start a room →</button>
+            <button class="btn btn-secondary" type="button" data-start="join">Join with code</button>
+          </div>
         </div>
       </section>
     </section>

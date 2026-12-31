@@ -269,7 +269,9 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
     }
     const q = typeof req.query.q === 'string' ? req.query.q.replace(/\s+/g, ' ').trim().slice(0, 120) : '';
     const artist = typeof req.query.artist === 'string' ? req.query.artist.replace(/\s+/g, ' ').trim().slice(0, 80) : '';
-    if (q.length < 2) {
+    // "." and ".." would change the path of the lyrics.ovh request below.
+    const isDotSegment = (value) => value === '.' || value === '..';
+    if (q.length < 2 || isDotSegment(q) || isDotSegment(artist)) {
       res.status(400).json({ error: 'bad_input' });
       return;
     }
@@ -304,7 +306,7 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
       const escaped = artist.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       bareTitle = q.replace(new RegExp(escaped, 'gi'), ' ').replace(/\s+/g, ' ').trim();
     }
-    if (bareTitle.length < 2) bareTitle = q;
+    if (bareTitle.length < 2 || bareTitle === '..') bareTitle = q;
 
     const attempts = [];
     if (artist && bareTitle !== artist) {
@@ -351,7 +353,8 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
     res.json({ found: false });
   });
 
-  app.get('/api/search', limitHttp('search', 10, MINUTE), requireStoicHeader, async (req, res) => {
+  // The hourly cap protects the daily YouTube API quota from one address.
+  app.get('/api/search', limitHttp('search', 10, MINUTE), limitHttp('search_hour', 30, HOUR), requireStoicHeader, async (req, res) => {
     res.set('Cache-Control', 'no-store');
 
     const sid = sessions.fromCookieHeader(req.headers.cookie);
@@ -590,8 +593,18 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
       if (!roomId) return {};
 
       clearRoomChannels(socket);
+      // Other tabs of this session must stop receiving the room's chat and updates.
+      const otherTabs = Array.from(io.sockets.sockets.values()).filter(
+        (other) => other.data.sid === sid && other.data.roomId === roomId,
+      );
       try {
         store.leave({ roomId, sid });
+        // If the host left, the 'closed' handler has already cleared these tabs.
+        for (const other of otherTabs) {
+          if (other.data.roomId !== roomId) continue;
+          clearRoomChannels(other);
+          notify(other, 'left', { disconnect: false });
+        }
       } catch (err) {
         if (!isCode(err, 'not_member')) throw err;
       }

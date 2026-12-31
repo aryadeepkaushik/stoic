@@ -67,6 +67,7 @@
     closed: 'The host left, so this room is closed.',
     idle: 'This room closed after a day without activity.',
     session_ended: 'You logged out, so you left the room.',
+    left: 'You left this room in another tab.',
     session_expired: 'Your session ended. Start or join a room again.',
   };
 

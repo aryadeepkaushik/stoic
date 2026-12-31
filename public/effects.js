@@ -1,6 +1,23 @@
 'use strict';
 // Home page motion & subtle UI polish. Room playback stays fast and uncluttered.
 (() => {
+  // Interactive flagship landing stage tabs (Player / Queue / Chat / Lyrics).
+  document.querySelectorAll('[data-stage-tab]').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const target = tab.dataset.stageTab;
+      document.querySelectorAll('[data-stage-tab]').forEach((t) => {
+        const active = t === tab;
+        t.classList.toggle('is-active', active);
+        t.setAttribute('aria-selected', String(active));
+      });
+      document.querySelectorAll('[data-stage-pane]').forEach((pane) => {
+        const match = pane.dataset.stagePane === target;
+        pane.classList.toggle('is-active', match);
+        pane.hidden = !match;
+      });
+    });
+  });
+
   // Radix-style Escape-to-close helper for open modal dialogs.
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
