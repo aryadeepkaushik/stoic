@@ -49,7 +49,10 @@ test('store enforces max password length, async scrypt, and 0600 file permission
   const bad = await store.authenticateUserAsync({ email: 'sec@example.com', password: 'wrong-password' });
   assert.equal(bad, null);
 
-  if (process.platform !== "win32") { const mode = fs.statSync(filePath).mode & 0o777; assert.equal(mode, 0o600); }
+  if (process.platform !== 'win32') {
+    const mode = fs.statSync(filePath).mode & 0o777;
+    assert.equal(mode, 0o600);
+  }
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

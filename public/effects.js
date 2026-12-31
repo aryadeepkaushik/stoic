@@ -1,13 +1,44 @@
 'use strict';
-// Home page motion only. The room view gets none of it, so the player stays fast.
+// Home page motion & subtle UI polish. Room playback stays fast and uncluttered.
 (() => {
+  // Radix-style Escape-to-close helper for open modal dialogs.
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const dialog = document.querySelector('.modal:not([hidden]), [role="dialog"]:not([hidden])');
+    if (!dialog) return;
+    const closeBtn = dialog.querySelector('[data-close], .modal-close, #settings-close, #invite-close, #shortcuts-close');
+    if (closeBtn) closeBtn.click();
+  });
+
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // React Bits-style spotlight cursor tracking for glass cards.
+  if (!reduced) {
+    const bindSpotlight = () => {
+      document.querySelectorAll('.steps li, .panel-card, .figures li').forEach((card) => {
+        if (card.dataset.spotlightBound) return;
+        card.dataset.spotlightBound = '1';
+        card.addEventListener('pointermove', (e) => {
+          const rect = card.getBoundingClientRect();
+          card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+          card.style.setProperty('--my', `${e.clientY - rect.top}px`);
+        });
+      });
+    };
+    bindSpotlight();
+  }
+
   const hero = document.querySelector('.hero');
-  if (!hero || !window.gsap || !window.ScrollTrigger || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!hero || !window.gsap || !window.ScrollTrigger || reduced) return;
   gsap.registerPlugin(ScrollTrigger);
 
-  gsap.from('.hero-text > *', { y: 24, opacity: 0, duration: 0.7, stagger: 0.1, ease: 'power3.out', clearProps: 'all' });
-  gsap.from('.steps li', { y: 32, opacity: 0, stagger: 0.18, clearProps: 'all',
-    scrollTrigger: { trigger: '.steps', start: 'top 80%', once: true } });
+  gsap.from('.hero-text > *', { y: 20, opacity: 0, duration: 0.6, stagger: 0.08, ease: 'power3.out', clearProps: 'all' });
+  gsap.from('.figures li', { y: 18, opacity: 0, duration: 0.5, stagger: 0.08, ease: 'power2.out', clearProps: 'all',
+    scrollTrigger: { trigger: '.figures', start: 'top 88%', once: true } });
+  gsap.from('.steps li', { y: 26, opacity: 0, duration: 0.55, stagger: 0.12, ease: 'power3.out', clearProps: 'all',
+    scrollTrigger: { trigger: '.steps', start: 'top 82%', once: true } });
+  gsap.from('.band .wrap > *', { y: 20, opacity: 0, duration: 0.55, stagger: 0.1, ease: 'power2.out', clearProps: 'all',
+    scrollTrigger: { trigger: '.band', start: 'top 88%', once: true } });
 
   const bg = document.createElement('div');
   bg.className = 'hero-bg';

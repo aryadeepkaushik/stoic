@@ -1,0 +1,281 @@
+/* Stoic UI/UX Upgrade Layer (CSP-safe, zero build step)
+   Synthesizes design-system tokens (UI/UX Pro Max / Awesome Design MD / daisyUI),
+   micro-interactions (Magic UI / React Bits), and accessible focus states (Radix / shadcn).
+*/
+
+:root {
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --surface-glass: oklch(18% 0.048 264 / 0.62);
+  --surface-glass-strong: oklch(16% 0.05 264 / 0.82);
+  --hairline: oklch(100% 0 0 / 0.09);
+  --hairline-strong: oklch(100% 0 0 / 0.16);
+  --glow-accent: color-mix(in oklch, var(--color-accent) 26%, transparent);
+  --glow-accent-soft: color-mix(in oklch, var(--color-accent) 12%, transparent);
+}
+
+/* ---------- Header: subtle frosted glass ---------- */
+.site-head {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--surface-glass-strong);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.brand {
+  letter-spacing: -0.02em;
+  transition: opacity 0.2s var(--ease-out);
+}
+.brand:hover {
+  opacity: 0.88;
+}
+
+/* ---------- Hero: tighter typography & atmospheric accent ---------- */
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.32rem 0.78rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--hairline-strong);
+  background: var(--surface-glass);
+  backdrop-filter: blur(10px);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+  width: fit-content;
+}
+
+#landing-title {
+  letter-spacing: -0.035em;
+  line-height: 1.04;
+  font-weight: 760;
+}
+
+.hero-accent {
+  background: linear-gradient(120deg, var(--color-accent), color-mix(in oklch, var(--color-accent) 60%, white));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.lede {
+  color: var(--color-muted);
+  font-size: clamp(1.02rem, 1.4vw, 1.15rem);
+  line-height: 1.55;
+  max-width: 44ch;
+}
+
+/* ---------- Buttons: Magic UI shimmer + tactile feedback ---------- */
+.btn {
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transition: transform 0.18s var(--ease-out),
+              background-color 0.2s var(--ease-out),
+              border-color 0.2s var(--ease-out),
+              box-shadow 0.24s var(--ease-out),
+              color 0.2s var(--ease-out);
+}
+
+.btn:active {
+  transform: scale(0.98);
+}
+
+.btn-primary {
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 10px 28px -10px var(--glow-accent),
+              inset 0 1px 0 oklch(100% 0 0 / 0.28);
+}
+
+.btn-primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 25%, oklch(100% 0 0 / 0.26) 50%, transparent 75%);
+  transform: translateX(-120%);
+  transition: transform 0.65s var(--ease-out);
+  pointer-events: none;
+}
+
+.btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 34px -10px var(--glow-accent),
+              inset 0 1px 0 oklch(100% 0 0 / 0.36);
+}
+
+.btn-primary:hover::after {
+  transform: translateX(120%);
+}
+
+.btn-secondary {
+  background: var(--surface-glass);
+  border: 1px solid var(--hairline-strong);
+  backdrop-filter: blur(10px);
+}
+
+.btn-secondary:hover {
+  border-color: color-mix(in oklch, var(--color-accent) 45%, var(--hairline-strong));
+  background: color-mix(in oklch, var(--color-paper-3) 82%, transparent);
+  transform: translateY(-1px);
+}
+
+/* ---------- Radix/shadcn-grade focus rings ---------- */
+:is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* ---------- Figures bar: elevated glass strip ---------- */
+.figures {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--hairline);
+  background: var(--surface-glass);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 20px 44px -26px oklch(0% 0 0 / 0.72);
+  overflow: hidden;
+}
+
+.figures li {
+  position: relative;
+  transition: background-color 0.22s var(--ease-out);
+}
+
+.figure-value {
+  letter-spacing: -0.03em;
+  color: var(--color-ink);
+}
+
+/* ---------- React Bits-style spotlight cards ---------- */
+.steps li,
+.panel-card,
+.resume {
+  position: relative;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--hairline);
+  background: linear-gradient(180deg, oklch(20% 0.048 264 / 0.68), oklch(15.5% 0.045 264 / 0.78));
+  backdrop-filter: blur(12px);
+  overflow: hidden;
+  transition: transform 0.24s var(--ease-out),
+              border-color 0.24s var(--ease-out),
+              box-shadow 0.28s var(--ease-out);
+}
+
+.steps li::before,
+.panel-card::before,
+.figures li::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    280px circle at var(--mx, 50%) var(--my, 50%),
+    var(--glow-accent-soft),
+    transparent 65%
+  );
+  opacity: 0;
+  transition: opacity 0.3s var(--ease-out);
+  pointer-events: none;
+}
+
+.steps li:hover::before,
+.panel-card:hover::before,
+.figures li:hover::before {
+  opacity: 1;
+}
+
+.steps li:hover,
+.panel-card:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in oklch, var(--color-accent) 34%, var(--hairline-strong));
+  box-shadow: 0 22px 44px -22px oklch(0% 0 0 / 0.78);
+}
+
+/* ---------- Form inputs: clean modern controls ---------- */
+input[type="text"],
+input[type="url"],
+input[type="search"],
+input[type="email"],
+input[type="password"],
+textarea,
+select {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--hairline-strong);
+  transition: border-color 0.18s var(--ease-out),
+              box-shadow 0.18s var(--ease-out),
+              background-color 0.18s var(--ease-out);
+}
+
+input[type="text"]:focus,
+input[type="url"]:focus,
+input[type="search"]:focus,
+input[type="email"]:focus,
+input[type="password"]:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--glow-accent-soft);
+  outline: none;
+}
+
+/* ---------- Band / Trust section ---------- */
+.band {
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+  background: linear-gradient(180deg, transparent, oklch(18% 0.048 264 / 0.42), transparent);
+}
+
+.band h2 {
+  letter-spacing: -0.025em;
+}
+
+/* ---------- Modal polish ---------- */
+.modal {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: 0 28px 64px -18px oklch(0% 0 0 / 0.85);
+}
+
+/* ---------- Reconnect pill ---------- */
+.reconnect-pill {
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--hairline-strong);
+  backdrop-filter: blur(12px);
+}
+
+/* ---------- Light mode surface adjustments ---------- */
+html[data-mode="light"] {
+  --surface-glass: oklch(100% 0 0 / 0.78);
+  --surface-glass-strong: oklch(99% 0.004 250 / 0.88);
+  --hairline: oklch(0% 0 0 / 0.09);
+  --hairline-strong: oklch(0% 0 0 / 0.16);
+}
+
+html[data-mode="light"] .steps li,
+html[data-mode="light"] .panel-card,
+html[data-mode="light"] .resume {
+  background: oklch(100% 0 0 / 0.9);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-primary::after,
+  .steps li::before,
+  .panel-card::before,
+  .figures li::before {
+    display: none;
+  }
+  .btn:hover,
+  .steps li:hover,
+  .panel-card:hover {
+    transform: none;
+  }
+}
