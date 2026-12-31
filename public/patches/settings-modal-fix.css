@@ -1,0 +1,49 @@
+/* Stoic v0.4.0 -> v1.0 Drop-in CSS Patch
+   1. Fixes the live Room Settings modal Room name input horizontal overflow.
+   2. Adds AMOLED and Light surface tokens compatible with existing accent swatches.
+   3. Enforces prefers-reduced-motion safety.
+*/
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+.modal input[type="text"],
+.modal input[type="url"],
+.modal input[type="email"],
+.modal input[type="password"],
+.modal textarea,
+.modal select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* Additional personalised theme modes */
+html[data-mode="amoled"] {
+  --color-paper: #000000;
+  --color-paper-2: #0a0a0c;
+  --color-paper-3: #141418;
+  --color-rule: oklch(100% 0 0 / 0.12);
+}
+
+html[data-mode="light"] {
+  --color-paper: oklch(98% 0.004 250);
+  --color-paper-2: oklch(94.5% 0.006 250);
+  --color-paper-3: oklch(90% 0.008 250);
+  --color-ink: oklch(15% 0.012 260);
+  --color-ink-2: oklch(30% 0.012 260);
+  --color-muted: oklch(46% 0.012 256);
+  --color-rule: oklch(0% 0 0 / 0.1);
+  --color-rule-2: oklch(0% 0 0 / 0.18);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

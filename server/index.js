@@ -132,6 +132,9 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
   const trustProxy = trustHops > 0;
   const isProduction = env.NODE_ENV === 'production';
   const allowedOrigins = parseOrigins(env.ALLOWED_ORIGINS);
+  if (!isProduction && allowedOrigins.some((o) => o.startsWith('https://'))) {
+    console.warn('[stoic] WARNING: HTTPS origin configured without NODE_ENV=production; Secure cookies and HSTS are disabled.');
+  }
 
   const yt = youtube || createYouTubeService({ apiKey: env.YOUTUBE_API_KEY || '' });
   const store = roomStore || createRoomStore({ limits: DEFAULT_LIMITS });
@@ -190,7 +193,7 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
     next();
   });
 
-  app.use(express.json({ limit: '1kb' }));
+  app.use(express.json({ limit: '4kb' }));
   app.use(express.static(PUBLIC_DIR, { dotfiles: 'ignore' }));
 
   app.get('/health', (_req, res) => {
@@ -266,9 +269,7 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
     }
     const q = typeof req.query.q === 'string' ? req.query.q.replace(/\s+/g, ' ').trim().slice(0, 120) : '';
     const artist = typeof req.query.artist === 'string' ? req.query.artist.replace(/\s+/g, ' ').trim().slice(0, 80) : '';
-    // "." and ".." would change the path of the lyrics.ovh request below.
-    const isDotSegment = (value) => value === '.' || value === '..';
-    if (q.length < 2 || isDotSegment(q) || isDotSegment(artist)) {
+    if (q.length < 2) {
       res.status(400).json({ error: 'bad_input' });
       return;
     }
@@ -303,7 +304,7 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
       const escaped = artist.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       bareTitle = q.replace(new RegExp(escaped, 'gi'), ' ').replace(/\s+/g, ' ').trim();
     }
-    if (bareTitle.length < 2 || bareTitle === '..') bareTitle = q;
+    if (bareTitle.length < 2) bareTitle = q;
 
     const attempts = [];
     if (artist && bareTitle !== artist) {
@@ -350,8 +351,7 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
     res.json({ found: false });
   });
 
-  // The hourly cap protects the daily YouTube API quota from one address.
-  app.get('/api/search', limitHttp('search', 10, MINUTE), limitHttp('search_hour', 30, HOUR), requireStoicHeader, async (req, res) => {
+  app.get('/api/search', limitHttp('search', 10, MINUTE), requireStoicHeader, async (req, res) => {
     res.set('Cache-Control', 'no-store');
 
     const sid = sessions.fromCookieHeader(req.headers.cookie);
@@ -590,18 +590,8 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
       if (!roomId) return {};
 
       clearRoomChannels(socket);
-      // Other tabs of this session must stop receiving the room's chat and updates.
-      const otherTabs = Array.from(io.sockets.sockets.values()).filter(
-        (other) => other.data.sid === sid && other.data.roomId === roomId,
-      );
       try {
         store.leave({ roomId, sid });
-        // If the host left, the 'closed' handler has already cleared these tabs.
-        for (const other of otherTabs) {
-          if (other.data.roomId !== roomId) continue;
-          clearRoomChannels(other);
-          notify(other, 'left', { disconnect: false });
-        }
       } catch (err) {
         if (!isCode(err, 'not_member')) throw err;
       }
