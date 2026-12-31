@@ -736,10 +736,14 @@ body[data-gallery="dark"] .gal-door-arch { background: rgba(255, 255, 255, 0.08)
   transform: perspective(900px) rotateY(-11deg);
   box-shadow: inset 0 10px 26px rgba(0, 0, 0, 0.26), 14px 10px 28px rgba(0, 0, 0, 0.22);
 }
-.gal-door-slot[data-door="player"] .gal-door-panel { background-color: var(--door-navy); }
-.gal-door-slot[data-door="queue"] .gal-door-panel { background-color: var(--door-plum); }
-.gal-door-slot[data-door="chat"] .gal-door-panel { background-color: var(--door-sage); }
-.gal-door-slot[data-door="lyrics"] .gal-door-panel { background-color: var(--door-terracotta); }
+.gal-door-slot[data-gal-door="player"] .gal-door-panel,
+.gal-door-slot[data-door="player"] .gal-door-panel { background-color: #6b4c37; }
+.gal-door-slot[data-gal-door="queue"] .gal-door-panel,
+.gal-door-slot[data-door="queue"] .gal-door-panel { background-color: #5a3f2e; }
+.gal-door-slot[data-gal-door="chat"] .gal-door-panel,
+.gal-door-slot[data-door="chat"] .gal-door-panel { background-color: #76553f; }
+.gal-door-slot[data-gal-door="lyrics"] .gal-door-panel,
+.gal-door-slot[data-door="lyrics"] .gal-door-panel { background-color: #634432; }
 .gal-brass-plaque {
   width: 72%;
   background: var(--gal-brass);
@@ -1328,6 +1332,174 @@ body[data-gallery="dark"] .gal-baseboard {
 }
 .cmd-item:hover { background: rgba(20, 20, 19, 0.06); }
 .cmd-item span { font-size: 11px; color: var(--gal-ink-soft); }
+
+
+/* Fanned Vinyl Crate Stack (Hero Visual — No Pill Player Bar) */
+.gal-crate {
+  position: relative;
+  width: 100%;
+  max-width: 490px;
+  margin: 0 auto;
+  padding: 28px 20px 36px;
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.52);
+  border: 1px solid var(--gal-line);
+  box-shadow: var(--gal-shadow);
+  contain: layout style;
+}
+body[data-gallery="dark"] .gal-crate {
+  background: rgba(34, 32, 28, 0.78);
+}
+.gal-crate-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1.08 / 1;
+  display: grid;
+  place-items: center;
+}
+.gal-sleeve {
+  position: absolute;
+  width: 60%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transform-origin: center bottom;
+  transition: transform 0.45s var(--gal-ease), z-index 0s linear;
+  outline-offset: 4px;
+}
+.gal-sleeve-1 { transform: translate(-26%, -6%) rotate(-14deg); z-index: 1; }
+.gal-sleeve-2 { transform: translate(-11%, -3%) rotate(-7deg); z-index: 2; }
+.gal-sleeve-3 { transform: translate(4%, 1%) rotate(-1deg); z-index: 3; }
+.gal-sleeve-4 { transform: translate(16%, 6%) rotate(5deg); z-index: 4; }
+
+.gal-sleeve.is-front {
+  transform: translate(4%, 1%) rotate(2.5deg) scale(1.06);
+  z-index: 10;
+}
+.gal-sleeve:hover:not(.is-front) {
+  transform: translateY(-10px) rotate(-2deg) scale(1.02);
+  z-index: 8;
+}
+.gal-sleeve-face {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 16px;
+  text-align: left;
+  color: #f6f2eb;
+  box-shadow: 0 22px 40px -16px rgba(20, 14, 10, 0.48), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+.gal-sleeve-vinyl {
+  position: absolute;
+  top: 4%;
+  right: -24%;
+  width: 92%;
+  height: 92%;
+  border-radius: 50%;
+  z-index: 1;
+  background: repeating-radial-gradient(
+    circle at 50% 50%,
+    #141413 0px,
+    #141413 2px,
+    #232220 3px,
+    #111110 4px
+  );
+  box-shadow: 0 16px 32px -12px rgba(0, 0, 0, 0.55);
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transform: translateX(-28%);
+  transition: transform 0.5s var(--gal-ease), opacity 0.35s ease;
+}
+.gal-sleeve.is-front .gal-sleeve-vinyl {
+  opacity: 1;
+  transform: translateX(0);
+}
+.gal-sleeve-vinyl-label {
+  width: 34%;
+  height: 34%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #d49678, #8e4b34 72%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+  position: relative;
+}
+.gal-sleeve-vinyl-label::after {
+  content: "";
+  position: absolute;
+  inset: 38%;
+  border-radius: 50%;
+  background: #141413;
+}
+.gal-sleeve-kicker {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.78;
+}
+.gal-sleeve-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gal-sleeve-title {
+  font-size: clamp(1rem, 1.8vw, 1.25rem);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+}
+.gal-sleeve-artist {
+  font-size: 11.5px;
+  font-weight: 500;
+  opacity: 0.82;
+}
+
+/* Era-inspired colorways (no copyrighted images required; drop in your own licensed covers if desired) */
+.gal-art-after-hours {
+  background:
+    radial-gradient(circle at 72% 28%, rgba(220, 38, 38, 0.72), transparent 56%),
+    linear-gradient(155deg, #2a0a0d 0%, #7f121b 52%, #18090a 100%);
+}
+.gal-art-blonde {
+  color: #1c241d;
+  background:
+    radial-gradient(circle at 28% 22%, rgba(255, 255, 255, 0.72), transparent 52%),
+    linear-gradient(150deg, #e7ebe4 0%, #c8d5c2 48%, #8ea48b 100%);
+  box-shadow: 0 22px 40px -16px rgba(20, 14, 10, 0.34), inset 0 0 0 1px rgba(28, 36, 29, 0.1);
+}
+.gal-art-starboy {
+  background:
+    linear-gradient(135deg, rgba(239, 68, 68, 0.45) 0%, transparent 45%),
+    radial-gradient(circle at 78% 72%, rgba(56, 189, 248, 0.42), transparent 50%),
+    linear-gradient(160deg, #121526 0%, #1d2642 58%, #3c1320 100%);
+}
+.gal-art-ram {
+  background:
+    radial-gradient(circle at 68% 34%, rgba(217, 155, 76, 0.55), transparent 46%),
+    linear-gradient(155deg, #2a1d14 0%, #5c3c28 48%, #161311 100%);
+}
+
+.gal-crate-note {
+  margin: 14px 0 0;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--gal-ink-soft);
+}
+@media (max-width: 560px) {
+  .gal-crate { padding: 20px 14px 32px; }
+  .gal-sleeve { width: 62%; }
+  .gal-sleeve-face { padding: 12px; }
+}
 
 /* Responsive */
 @media (max-width: 960px) {

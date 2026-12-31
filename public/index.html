@@ -179,29 +179,54 @@
           </div>
 
           <div class="gal-stage-visual">
-            <div class="gal-vinyl-card" aria-label="Interactive vinyl turntable preview">
-              <div class="gal-vinyl-top">
-                <span>Room &middot; #quiet-hours</span>
-                <span class="gal-sync-badge"><span class="gal-dot" aria-hidden="true"></span><span>Synced</span></span>
+            <div class="gal-crate" aria-label="Fanned album sleeves stack">
+              <div class="gal-crate-stage" role="group" aria-label="Featured albums">
+                <button type="button" class="gal-sleeve gal-sleeve-1" data-sleeve="0" aria-label="Bring After Hours by The Weeknd to front">
+                  <span class="gal-sleeve-vinyl" aria-hidden="true"><span class="gal-sleeve-vinyl-label"></span></span>
+                  <span class="gal-sleeve-face gal-art-after-hours">
+                    <span class="gal-sleeve-glow" aria-hidden="true"></span>
+                    <span class="gal-sleeve-kicker">XO &middot; 2020</span>
+                    <span class="gal-sleeve-meta">
+                      <span class="gal-sleeve-title">After Hours</span>
+                      <span class="gal-sleeve-artist">The Weeknd</span>
+                    </span>
+                  </span>
+                </button>
+
+                <button type="button" class="gal-sleeve gal-sleeve-2" data-sleeve="1" aria-label="Bring Blonde by Frank Ocean to front">
+                  <span class="gal-sleeve-vinyl" aria-hidden="true"><span class="gal-sleeve-vinyl-label"></span></span>
+                  <span class="gal-sleeve-face gal-art-blonde">
+                    <span class="gal-sleeve-kicker">Boys Don&rsquo;t Cry &middot; 2016</span>
+                    <span class="gal-sleeve-meta">
+                      <span class="gal-sleeve-title">Blonde</span>
+                      <span class="gal-sleeve-artist">Frank Ocean</span>
+                    </span>
+                  </span>
+                </button>
+
+                <button type="button" class="gal-sleeve gal-sleeve-3" data-sleeve="2" aria-label="Bring Starboy by The Weeknd to front">
+                  <span class="gal-sleeve-vinyl" aria-hidden="true"><span class="gal-sleeve-vinyl-label"></span></span>
+                  <span class="gal-sleeve-face gal-art-starboy">
+                    <span class="gal-sleeve-kicker">XO &middot; 2016</span>
+                    <span class="gal-sleeve-meta">
+                      <span class="gal-sleeve-title">Starboy</span>
+                      <span class="gal-sleeve-artist">The Weeknd</span>
+                    </span>
+                  </span>
+                </button>
+
+                <button type="button" class="gal-sleeve gal-sleeve-4 is-front" data-sleeve="3" aria-label="Bring Random Access Memories by Daft Punk to front">
+                  <span class="gal-sleeve-vinyl" aria-hidden="true"><span class="gal-sleeve-vinyl-label"></span></span>
+                  <span class="gal-sleeve-face gal-art-ram">
+                    <span class="gal-sleeve-kicker">Columbia &middot; 2013</span>
+                    <span class="gal-sleeve-meta">
+                      <span class="gal-sleeve-title">Random Access Memories</span>
+                      <span class="gal-sleeve-artist">Daft Punk</span>
+                    </span>
+                  </span>
+                </button>
               </div>
-              <div class="gal-turntable">
-                <div id="gal-vinyl-disc" class="gal-vinyl-disc">
-                  <div class="gal-vinyl-label">stoic</div>
-                </div>
-                <div id="gal-tonearm" class="gal-tonearm" aria-hidden="true"></div>
-              </div>
-              <div class="gal-track-meta">
-                <div>
-                  <p class="gal-track-title">Midnight Tape — Loop 04</p>
-                  <p class="gal-track-by">Official YouTube embed &middot; Invite-only</p>
-                </div>
-                <button type="button" id="gal-vinyl-toggle" class="gal-play-toggle" aria-label="Pause vinyl preview">&#10074;&#10074;</button>
-              </div>
-              <div class="gal-prog-bar" aria-hidden="true"><div id="gal-prog-fill" class="gal-prog-fill"></div></div>
-              <div class="gal-prog-times" aria-hidden="true">
-                <span id="gal-time-now">1:42</span>
-                <span>4:03</span>
-              </div>
+              <p class="gal-crate-note">Click any sleeve to bring it forward &middot; era-inspired art</p>
             </div>
             <button type="button" class="gal-ability-pill" data-gal-open="specs">
               <span aria-hidden="true">&#9678;</span>

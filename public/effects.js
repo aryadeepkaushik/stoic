@@ -89,52 +89,21 @@
     if (!prefersReduced) setInterval(function () { cycleMode(false); }, 3800);
   }
 
-  /* 6. Interactive turntable vinyl card (GPU transform progress + pauses offscreen/hidden) */
-  var vinylDisc = document.getElementById('gal-vinyl-disc');
-  var tonearm = document.getElementById('gal-tonearm');
-  var vinylToggle = document.getElementById('gal-vinyl-toggle');
-  var progFill = document.getElementById('gal-prog-fill');
-  var timeNow = document.getElementById('gal-time-now');
-  var playing = !prefersReduced;
-  var vinylInView = true;
-  var sec = 102;
-  var total = 243;
-
-  function syncVinylState() {
-    var active = playing && isLandingVisible() && vinylInView;
-    if (vinylDisc) vinylDisc.classList.toggle('is-paused', !active);
-    if (tonearm) tonearm.classList.toggle('is-lifted', !playing);
-  }
-
-  if (vinylDisc) {
-    if (!playing && vinylToggle) vinylToggle.textContent = '▶';
-    syncVinylState();
-    if ('IntersectionObserver' in window) {
-      new IntersectionObserver(function (entries) {
-        vinylInView = entries[0] ? entries[0].isIntersecting : true;
-        syncVinylState();
-      }, { threshold: 0.05 }).observe(vinylDisc);
-    }
-  }
-  if (vinylToggle && vinylDisc) {
-    vinylToggle.addEventListener('click', function () {
-      playing = !playing;
-      syncVinylState();
-      vinylToggle.textContent = playing ? '❚❚' : '▶';
-      vinylToggle.setAttribute('aria-label', playing ? 'Pause vinyl preview' : 'Play vinyl preview');
+  /* 6. Interactive fanned album sleeves stack (click any sleeve to bring forward) */
+  var sleeves = Array.prototype.slice.call(document.querySelectorAll('.gal-sleeve'));
+  if (sleeves.length) {
+    sleeves.forEach(function (sleeve) {
+      sleeve.addEventListener('click', function () {
+        sleeves.forEach(function (s) {
+          var isFront = s === sleeve;
+          s.classList.toggle('is-front', isFront);
+          s.setAttribute('aria-pressed', isFront ? 'true' : 'false');
+        });
+      });
     });
   }
-  setInterval(function () {
-    if (!playing || !isLandingVisible() || !vinylInView || !progFill || !timeNow) return;
-    sec = (sec + 1) % total;
-    progFill.style.transform = 'scaleX(' + (sec / total).toFixed(4) + ')';
-    var m = Math.floor(sec / 60);
-    var s = String(sec % 60).padStart(2, '0');
-    timeNow.textContent = m + ':' + s;
-  }, 1000);
 
   document.addEventListener('visibilitychange', function () {
-    syncVinylState();
     if (!document.hidden) updateClock();
   });
 
