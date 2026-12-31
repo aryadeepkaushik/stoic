@@ -1,33 +1,33 @@
-&lt;div align=&quot;center&quot;&gt;
+<div align="center">
 
-&lt;img src=&quot;./public/stoic-wordmark.png&quot; alt=&quot;Stoic logo&quot; width=&quot;180&quot; /&gt;
+<img src="./public/stoic-wordmark.png" alt="Stoic logo" width="180" />
 
-&lt;h3&gt;Same track. Same second. Zero noise.&lt;/h3&gt;
+<h3>Same track. Same second. Zero noise.</h3>
 
-&lt;p&gt;Private, invite-only rooms where friends listen to YouTube together, in sync.&lt;br /&gt;No accounts required. No database in the default server.&lt;/p&gt;
+<p>Private, invite-only rooms where friends listen to YouTube together, in sync.<br />No accounts required. No database in the default server.</p>
 
-&lt;p&gt;
-  &lt;img src=&quot;https://img.shields.io/badge/Node.js-18%2B-151412?style=flat-square&amp;logo=node.js&amp;logoColor=d8b56c&quot; alt=&quot;Node.js 18+&quot; /&gt;
-  &lt;img src=&quot;https://img.shields.io/badge/Express-4.21-151412?style=flat-square&amp;logo=express&amp;logoColor=d8b56c&quot; alt=&quot;Express 4.21&quot; /&gt;
-  &lt;img src=&quot;https://img.shields.io/badge/Socket.IO-4.8-151412?style=flat-square&amp;logo=socket.io&amp;logoColor=d8b56c&quot; alt=&quot;Socket.IO 4.8&quot; /&gt;
-  &lt;img src=&quot;https://img.shields.io/badge/YouTube-Official_Embed-151412?style=flat-square&amp;logo=youtube&amp;logoColor=d8b56c&quot; alt=&quot;YouTube official embed&quot; /&gt;
-&lt;/p&gt;
+<p>
+  <img src="https://img.shields.io/badge/Node.js-18%2B-151412?style=flat-square&logo=node.js&logoColor=d8b56c" alt="Node.js 18+" />
+  <img src="https://img.shields.io/badge/Express-4.21-151412?style=flat-square&logo=express&logoColor=d8b56c" alt="Express 4.21" />
+  <img src="https://img.shields.io/badge/Socket.IO-4.8-151412?style=flat-square&logo=socket.io&logoColor=d8b56c" alt="Socket.IO 4.8" />
+  <img src="https://img.shields.io/badge/YouTube-Official_Embed-151412?style=flat-square&logo=youtube&logoColor=d8b56c" alt="YouTube official embed" />
+</p>
 
-&lt;p&gt;&lt;a href=&quot;https://stoic-gvok.onrender.com/&quot;&gt;&lt;strong&gt;▶ Try the live app&lt;/strong&gt;&lt;/a&gt;&lt;/p&gt;
+<p><a href="https://stoic-gvok.onrender.com/"><strong>▶ Try the live app</strong></a></p>
 
-&lt;p&gt;
-  &lt;a href=&quot;#how-it-works&quot;&gt;How it works&lt;/a&gt; ·
-  &lt;a href=&quot;#features&quot;&gt;Features&lt;/a&gt; ·
-  &lt;a href=&quot;#quick-start&quot;&gt;Quick start&lt;/a&gt; ·
-  &lt;a href=&quot;#deploy-on-render&quot;&gt;Deploy&lt;/a&gt; ·
-  &lt;a href=&quot;#privacy&quot;&gt;Privacy&lt;/a&gt;
-&lt;/p&gt;
+<p>
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#deploy-on-render">Deploy</a> ·
+  <a href="#privacy">Privacy</a>
+</p>
 
-&lt;/div&gt;
+</div>
 
-&lt;!-- Add a screenshot or GIF of a listening room here, for example:
-
---&gt;
+<!-- Add a screenshot or GIF of a listening room here, for example:
+![A Stoic listening room](./docs/screenshot.png)
+-->
 
 ## How it works
 
@@ -69,16 +69,16 @@ Each room holds up to **10 people**. In the default server configuration, rooms 
 
 ## Quick start
 
-**You need:** [Node.js](https://www.google.com/search?q=https%3A%2F%2Fnodejs.org) 18 or newer, and an optional YouTube Data API v3 key (needed for search and video checks).
+**You need:** [Node.js](https://nodejs.org) 18 or newer, and an optional YouTube Data API v3 key (needed for search and video checks).
 
-&lt;details&gt;
-&lt;summary&gt;&lt;strong&gt;How to get a YouTube API key&lt;/strong&gt;&lt;/summary&gt;
+<details>
+<summary><strong>How to get a YouTube API key</strong></summary>
 
-1. Open the [Google Cloud Console](https://www.google.com/search?q=https%3A%2F%2Fconsole.cloud.google.com%2F) and create a project.
+1. Open the [Google Cloud Console](https://console.cloud.google.com/) and create a project.
 2. Enable **YouTube Data API v3**.
 3. Go to **Credentials**, choose **Create credentials**, then **API key**.
 
-&lt;/details&gt;
+</details>
 
 ```bash
 # 1. Get the code
@@ -138,7 +138,7 @@ Shortcuts are disabled while typing in search or chat inputs.
 ## Deploy on Render
 
 1. Push the code to GitHub. Never commit `.env` or `node_modules`.
-2. On [Render](https://www.google.com/search?q=https%3A%2F%2Frender.com), create a new **Web Service** and connect your repo.
+2. On [Render](https://render.com), create a new **Web Service** and connect your repo.
 3. Set the commands:
    - **Build command:** `npm install`
    - **Start command:** `node server/index.js`
@@ -199,6 +199,6 @@ stoic/
 
 ## Privacy
 
-Stoic plays everything through YouTube's official embedded player. It does **not** download, cache, or re-host audio or video. Stoic has no analytics or ads of its own, though YouTube's embedded player is covered by [Google's Privacy Policy](https://www.google.com/search?q=https%3A%2F%2Fpolicies.google.com%2Fprivacy).
+Stoic plays everything through YouTube's official embedded player. It does **not** download, cache, or re-host audio or video. Stoic has no analytics or ads of its own, though YouTube's embedded player is covered by [Google's Privacy Policy](https://policies.google.com/privacy).
 
-See [privacy.md](https://www.google.com/search?q=.%2Fprivacy.md) for full details.
+See [privacy.md](./privacy.md) for full details.

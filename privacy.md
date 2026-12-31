@@ -59,10 +59,10 @@ Stoic uses **YouTube API Services**.
 
 - **In your browser:** the embedded video player and video thumbnails load directly from YouTube. YouTube and Google may set cookies and process data (such as your IP address and player interactions).
 - **From the server:** when `YOUTUBE_API_KEY` is configured, search queries and video ID checks are sent to Google's YouTube Data API v3. Your display name, session cookie, and chat messages are never sent.
-- **Lyrics:** when a track plays, the server sends the song title and (when known) the artist name to [LRCLIB](https://www.google.com/search?q=https%3A%2F%2Flrclib.net), and falls back to [lyrics.ovh](https://www.google.com/search?q=https%3A%2F%2Flyrics.ovh) when needed. Your display name, session identifier, IP address, and chat messages are not sent by Stoic to those services.
+- **Lyrics:** when a track plays, the server sends the song title and (when known) the artist name to [LRCLIB](https://lrclib.net), and falls back to [lyrics.ovh](https://lyrics.ovh) when needed. Your display name, session identifier, IP address, and chat messages are not sent by Stoic to those services.
 - **Hosting:** the hosting provider (such as Render) may keep standard access logs — including IP addresses, request paths (which may include search terms), timestamps, and browser user-agent strings — under its own retention policy.
 
-See the [Google Privacy Policy](https://www.google.com/search?q=https%3A%2F%2Fpolicies.google.com%2Fprivacy) and [YouTube Terms of Service](https://www.google.com/search?q=https%3A%2F%2Fwww.youtube.com%2Ft%2Fterms).
+See the [Google Privacy Policy](https://policies.google.com/privacy) and [YouTube Terms of Service](https://www.youtube.com/t/terms).
 
 ## Your choices
 

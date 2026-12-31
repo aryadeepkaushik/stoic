@@ -1663,3 +1663,235 @@ body[data-gallery="dark"] #view-room [class*="skel"] {
   ) !important;
   background-size: 200% 100% !important;
 }
+
+
+/* ===== Option 2: Spotify-Inspired Listening Room Carousel (v18) ===== */
+.gal-carousel-card {
+  position: relative;
+  width: 100%;
+  max-width: 470px;
+  margin: 0 auto;
+  padding: 26px 22px 54px;
+  border-radius: 26px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.88), rgba(244, 240, 233, 0.78));
+  border: 1px solid rgba(107, 76, 55, 0.16);
+  box-shadow: 0 28px 60px -24px rgba(45, 30, 18, 0.22), 0 0 0 1px rgba(255, 255, 255, 0.65) inset;
+  text-align: center;
+  overflow: hidden;
+  contain: layout style;
+}
+.gal-carousel-card::before {
+  content: "";
+  position: absolute;
+  inset: -25% -15% auto -15%;
+  height: 75%;
+  background: radial-gradient(circle at 50% 42%, rgba(216, 181, 108, 0.22), rgba(107, 76, 55, 0.08) 48%, transparent 74%);
+  pointer-events: none;
+  z-index: 0;
+}
+body[data-gallery="dark"] .gal-carousel-card {
+  background: linear-gradient(160deg, rgba(35, 31, 27, 0.94), rgba(24, 21, 18, 0.96));
+  border-color: rgba(216, 181, 108, 0.18);
+  box-shadow: 0 32px 70px -24px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 240, 214, 0.06) inset;
+}
+body[data-gallery="dark"] .gal-carousel-card::before {
+  background: radial-gradient(circle at 50% 45%, rgba(216, 181, 108, 0.16), rgba(118, 62, 46, 0.14) 44%, transparent 72%);
+}
+.gal-carousel-top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.gal-carousel-kicker {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(20, 20, 19, 0.56);
+}
+body[data-gallery="dark"] .gal-carousel-kicker {
+  color: rgba(242, 239, 233, 0.56);
+}
+.gal-carousel-vibe {
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(107, 76, 55, 0.1);
+  border: 1px solid rgba(107, 76, 55, 0.18);
+  color: #4f3828;
+}
+body[data-gallery="dark"] .gal-carousel-vibe {
+  background: rgba(255, 244, 224, 0.07);
+  border-color: rgba(216, 181, 108, 0.2);
+  color: #e6dfd2;
+}
+.gal-carousel-stage {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 228px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 4px auto 20px;
+}
+.gal-carousel-item {
+  position: absolute;
+  width: 196px;
+  height: 196px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #1b1815;
+  cursor: pointer;
+  box-shadow: 0 22px 44px -16px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(255, 255, 255, 0.14);
+  transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.42s ease, filter 0.42s ease, box-shadow 0.42s ease;
+  outline-offset: 4px;
+}
+.gal-carousel-item img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  user-select: none;
+  pointer-events: none;
+}
+.gal-carousel-item.pos-center {
+  transform: translateX(0) scale(1.1);
+  z-index: 4;
+  opacity: 1;
+  filter: none;
+  box-shadow: 0 30px 58px -18px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(255, 240, 214, 0.24);
+}
+.gal-carousel-item.pos-left {
+  transform: translateX(-114px) scale(0.84);
+  z-index: 2;
+  opacity: 0.78;
+  filter: brightness(0.76) saturate(0.88);
+}
+.gal-carousel-item.pos-right {
+  transform: translateX(114px) scale(0.84);
+  z-index: 2;
+  opacity: 0.78;
+  filter: brightness(0.76) saturate(0.88);
+}
+.gal-carousel-item.pos-left:hover {
+  transform: translateX(-122px) scale(0.88);
+  opacity: 0.94;
+  filter: brightness(0.92);
+}
+.gal-carousel-item.pos-right:hover {
+  transform: translateX(122px) scale(0.88);
+  opacity: 0.94;
+  filter: brightness(0.92);
+}
+.gal-carousel-overlay {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 28px 12px 11px;
+  background: linear-gradient(to top, rgba(14, 12, 10, 0.82), rgba(14, 12, 10, 0));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  color: #f7f3eb;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.gal-carousel-item.pos-center .gal-carousel-overlay {
+  opacity: 1;
+}
+.gal-carousel-ov-title {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+.gal-carousel-ov-artist {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.82;
+}
+.gal-carousel-info {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.gal-carousel-room {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: #161412;
+  line-height: 1.15;
+}
+body[data-gallery="dark"] .gal-carousel-room {
+  color: #f4f0e8;
+}
+.gal-carousel-sub {
+  font-size: 13px;
+  color: rgba(22, 20, 18, 0.62);
+}
+body[data-gallery="dark"] .gal-carousel-sub {
+  color: rgba(244, 240, 232, 0.64);
+}
+.gal-carousel-presence {
+  margin-top: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.gal-avatar-stack {
+  display: inline-flex;
+  align-items: center;
+}
+.gal-avatar-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid #f4f0e8;
+  margin-left: -6px;
+}
+.gal-avatar-dot:first-child { margin-left: 0; }
+body[data-gallery="dark"] .gal-avatar-dot {
+  border-color: #1c1916;
+}
+.gal-avatar-dot.av-1 { background: linear-gradient(135deg, #b87b5e, #7c4d3a); }
+.gal-avatar-dot.av-2 { background: linear-gradient(135deg, #e5d8c5, #c8b293); }
+.gal-avatar-dot.av-3 { background: linear-gradient(135deg, #d8b56c, #8c6a32); }
+.gal-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(22, 20, 18, 0.72);
+}
+body[data-gallery="dark"] .gal-live-pill {
+  color: rgba(244, 240, 232, 0.76);
+}
+.gal-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #d8b56c;
+  box-shadow: 0 0 0 3px rgba(216, 181, 108, 0.22);
+}
+@media (max-width: 520px) {
+  .gal-carousel-card { padding: 22px 14px 52px; }
+  .gal-carousel-stage { height: 190px; }
+  .gal-carousel-item { width: 158px; height: 158px; }
+  .gal-carousel-item.pos-left { transform: translateX(-86px) scale(0.84); }
+  .gal-carousel-item.pos-right { transform: translateX(86px) scale(0.84); }
+}

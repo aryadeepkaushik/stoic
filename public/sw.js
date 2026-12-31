@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'stoic-shell-v17';
+const CACHE_NAME = 'stoic-shell-v18';
 const SHELL_ASSETS = [
   '/',
   '/style.css?v=17',

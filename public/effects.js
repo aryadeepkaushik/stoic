@@ -90,15 +90,45 @@
   }
 
   /* 6. Interactive fanned album sleeves stack (click any sleeve to bring forward) */
-  var sleeves = Array.prototype.slice.call(document.querySelectorAll('.gal-sleeve'));
-  if (sleeves.length) {
-    sleeves.forEach(function (sleeve) {
-      sleeve.addEventListener('click', function () {
-        sleeves.forEach(function (s) {
-          var isFront = s === sleeve;
-          s.classList.toggle('is-front', isFront);
-          s.setAttribute('aria-pressed', isFront ? 'true' : 'false');
-        });
+  var carouselItems = Array.prototype.slice.call(document.querySelectorAll('.gal-carousel-item'));
+  if (carouselItems.length === 3) {
+    var titleEl = document.querySelector('[data-carousel-title]');
+    var artistEl = document.querySelector('[data-carousel-artist]');
+    var vibeEl = document.querySelector('[data-carousel-vibe]');
+    var ovTitle = document.querySelector('.gal-carousel-ov-title');
+    var ovArtist = document.querySelector('.gal-carousel-ov-artist');
+    var activePos = 1; // index inside carouselItems that is currently centered
+
+    function applyCarousel(centerIdx) {
+      activePos = centerIdx;
+      var leftIdx = (centerIdx + 2) % 3;
+      var rightIdx = (centerIdx + 1) % 3;
+      carouselItems.forEach(function (item, idx) {
+        item.classList.remove('pos-left', 'pos-center', 'pos-right');
+        var isCenter = idx === centerIdx;
+        if (isCenter) item.classList.add('pos-center');
+        else if (idx === leftIdx) item.classList.add('pos-left');
+        else if (idx === rightIdx) item.classList.add('pos-right');
+        item.setAttribute('aria-pressed', isCenter ? 'true' : 'false');
+      });
+      var active = carouselItems[centerIdx];
+      var t = active.getAttribute('data-title') || '';
+      var a = active.getAttribute('data-artist') || '';
+      var v = active.getAttribute('data-vibe') || '';
+      if (titleEl) titleEl.textContent = t;
+      if (artistEl) artistEl.textContent = a + ' \u00b7 synced live';
+      if (vibeEl) vibeEl.textContent = v;
+      if (ovTitle) ovTitle.textContent = t;
+      if (ovArtist) ovArtist.textContent = a;
+    }
+
+    carouselItems.forEach(function (item, idx) {
+      item.addEventListener('click', function () {
+        if (idx === activePos) {
+          applyCarousel((activePos + 1) % 3);
+        } else {
+          applyCarousel(idx);
+        }
       });
     });
   }

@@ -38,15 +38,15 @@
   <link rel="preconnect" href="https://www.youtube.com">
   <link rel="dns-prefetch" href="https://i.ytimg.com">
   <link rel="dns-prefetch" href="https://www.youtube.com">
-  <script src="/theme.js?v=17"></script>
+  <script src="/theme.js?v=18"></script>
   <link rel="preload" as="font" type="font/woff2" href="/fonts/mona-sans-latin-wdth-normal.woff2" crossorigin>
-  <link rel="stylesheet" href="/style.css?v=17">
-  <link rel="stylesheet" href="/patches/settings-modal-fix.css?v=17">
-  <link rel="stylesheet" href="/patches/stoic-ui-upgrade.css?v=17">
+  <link rel="stylesheet" href="/style.css?v=18">
+  <link rel="stylesheet" href="/patches/settings-modal-fix.css?v=18">
+  <link rel="stylesheet" href="/patches/stoic-ui-upgrade.css?v=18">
   <script src="/socket.io/socket.io.js" defer></script>
-  <script src="/app.js?v=17" defer></script>
-  <script src="/effects.js?v=17" defer></script>
-  <script src="/live.js?v=17" defer></script>
+  <script src="/app.js?v=18" defer></script>
+  <script src="/effects.js?v=18" defer></script>
+  <script src="/live.js?v=18" defer></script>
   <script src="https://www.youtube.com/iframe_api" defer></script>
 </head>
 <body>
@@ -179,54 +179,42 @@
           </div>
 
           <div class="gal-stage-visual">
-            <div class="gal-crate" aria-label="Fanned album sleeves stack">
-              <div class="gal-crate-stage" role="group" aria-label="Featured albums">
-                <button type="button" class="gal-sleeve gal-sleeve-1" data-sleeve="0" aria-label="Bring After Hours by The Weeknd to front">
-                  <span class="gal-sleeve-vinyl" aria-hidden="true"><span class="gal-sleeve-vinyl-label"></span></span>
-                  <span class="gal-sleeve-face gal-art-after-hours">
-                    <span class="gal-sleeve-glow" aria-hidden="true"></span>
-                    <span class="gal-sleeve-kicker">XO &middot; 2020</span>
-                    <span class="gal-sleeve-meta">
-                      <span class="gal-sleeve-title">After Hours</span>
-                      <span class="gal-sleeve-artist">The Weeknd</span>
-                    </span>
+            <div class="gal-carousel-card" aria-label="Listening room album carousel">
+              <div class="gal-carousel-top">
+                <div class="gal-carousel-kicker">Now listening</div>
+                <div class="gal-carousel-vibe" data-carousel-vibe>Vibe: Late Night</div>
+              </div>
+
+              <div class="gal-carousel-stage" role="group" aria-label="Featured albums">
+                <button type="button" class="gal-carousel-item pos-left" data-carousel-idx="1" data-title="Blonde" data-artist="Frank Ocean" data-vibe="Vibe: Soft Analog" aria-label="Select Blonde by Frank Ocean">
+                  <img src="/assets/albums/cover-2.jpg?v=18" alt="Blonde — Frank Ocean" width="600" height="600" decoding="async" />
+                </button>
+
+                <button type="button" class="gal-carousel-item pos-center" data-carousel-idx="0" data-title="After Hours" data-artist="The Weeknd" data-vibe="Vibe: Late Night" aria-pressed="true" aria-label="Select After Hours by The Weeknd">
+                  <img src="/assets/albums/cover-1.jpg?v=18" alt="After Hours — The Weeknd" width="600" height="600" decoding="async" />
+                  <span class="gal-carousel-overlay" aria-hidden="true">
+                    <span class="gal-carousel-ov-title">After Hours</span>
+                    <span class="gal-carousel-ov-artist">The Weeknd</span>
                   </span>
                 </button>
 
-                <button type="button" class="gal-sleeve gal-sleeve-2" data-sleeve="1" aria-label="Bring Blonde by Frank Ocean to front">
-                  <span class="gal-sleeve-vinyl" aria-hidden="true"><span class="gal-sleeve-vinyl-label"></span></span>
-                  <span class="gal-sleeve-face gal-art-blonde">
-                    <span class="gal-sleeve-kicker">Boys Don&rsquo;t Cry &middot; 2016</span>
-                    <span class="gal-sleeve-meta">
-                      <span class="gal-sleeve-title">Blonde</span>
-                      <span class="gal-sleeve-artist">Frank Ocean</span>
-                    </span>
-                  </span>
-                </button>
-
-                <button type="button" class="gal-sleeve gal-sleeve-3" data-sleeve="2" aria-label="Bring Starboy by The Weeknd to front">
-                  <span class="gal-sleeve-vinyl" aria-hidden="true"><span class="gal-sleeve-vinyl-label"></span></span>
-                  <span class="gal-sleeve-face gal-art-starboy">
-                    <span class="gal-sleeve-kicker">XO &middot; 2016</span>
-                    <span class="gal-sleeve-meta">
-                      <span class="gal-sleeve-title">Starboy</span>
-                      <span class="gal-sleeve-artist">The Weeknd</span>
-                    </span>
-                  </span>
-                </button>
-
-                <button type="button" class="gal-sleeve gal-sleeve-4 is-front" data-sleeve="3" aria-label="Bring Random Access Memories by Daft Punk to front">
-                  <span class="gal-sleeve-vinyl" aria-hidden="true"><span class="gal-sleeve-vinyl-label"></span></span>
-                  <span class="gal-sleeve-face gal-art-ram">
-                    <span class="gal-sleeve-kicker">Columbia &middot; 2013</span>
-                    <span class="gal-sleeve-meta">
-                      <span class="gal-sleeve-title">Random Access Memories</span>
-                      <span class="gal-sleeve-artist">Daft Punk</span>
-                    </span>
-                  </span>
+                <button type="button" class="gal-carousel-item pos-right" data-carousel-idx="2" data-title="Random Access Memories" data-artist="Daft Punk" data-vibe="Vibe: Warm Synth" aria-label="Select Random Access Memories by Daft Punk">
+                  <img src="/assets/albums/cover-3.jpg?v=18" alt="Random Access Memories — Daft Punk" width="600" height="600" decoding="async" />
                 </button>
               </div>
-              <p class="gal-crate-note">Click any sleeve to bring it forward &middot; era-inspired art</p>
+
+              <div class="gal-carousel-info">
+                <div class="gal-carousel-room" data-carousel-title>After Hours</div>
+                <div class="gal-carousel-sub" data-carousel-artist>The Weeknd &middot; synced live</div>
+                <div class="gal-carousel-presence" aria-hidden="true">
+                  <span class="gal-avatar-stack">
+                    <span class="gal-avatar-dot av-1"></span>
+                    <span class="gal-avatar-dot av-2"></span>
+                    <span class="gal-avatar-dot av-3"></span>
+                  </span>
+                  <span class="gal-live-pill"><span class="gal-live-dot"></span>Live</span>
+                </div>
+              </div>
             </div>
             <button type="button" class="gal-ability-pill" data-gal-open="specs">
               <span aria-hidden="true">&#9678;</span>
