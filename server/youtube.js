@@ -22,18 +22,22 @@ const RESULT_LIMIT = 10;
 const EMBED_ORIGIN = 'https://www.youtube.com';
 const SEARCH_ENDPOINT = 'https://www.googleapis.com/youtube/v3/search';
 const VIDEOS_ENDPOINT = 'https://www.googleapis.com/youtube/v3/videos';
-const FETCH_TIMEOUT_MS = 5000;
-const STATS_TIMEOUT_MS = 2000;
+const FETCH_TIMEOUT_MS = 7500;
+const STATS_TIMEOUT_MS = 2500;
 const MAX_RESPONSE_CHARS = 200000;
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // unverified against YouTube policy
 const CACHE_MAX_ENTRIES = 1000;
 const CONTROL_CHARS_RE = /[\u0000-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
 
 class YouTubeError extends Error {
-  constructor(code) {
+  constructor(code, meta) {
     super(code);
     this.name = 'YouTubeError';
     this.code = code;
+    if (meta && typeof meta === 'object') {
+      if (Number.isInteger(meta.status)) this.status = meta.status;
+      if (typeof meta.reason === 'string') this.reason = meta.reason;
+    }
   }
 }
 
@@ -131,14 +135,30 @@ function createYouTubeService({ apiKey = '', fetchImpl = globalThis.fetch, now =
         signal: controller.signal,
         headers: { Accept: 'application/json' },
       });
-      if (!response || !response.ok) throw new YouTubeError('upstream');
+      if (!response || !response.ok) {
+        const status = response ? response.status : 0;
+        let reason = `http_${status}`;
+        try {
+          const errText = await response.text();
+          const parsed = JSON.parse(errText);
+          const apiReason = parsed && parsed.error && Array.isArray(parsed.error.errors) && parsed.error.errors[0]
+            ? parsed.error.errors[0].reason
+            : (parsed && parsed.error && parsed.error.status);
+          if (typeof apiReason === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(apiReason)) {
+            reason = apiReason;
+          }
+        } catch {}
+        throw new YouTubeError('upstream', { status, reason });
+      }
       const text = await response.text();
       if (typeof text !== 'string' || text.length > MAX_RESPONSE_CHARS) {
-        throw new YouTubeError('upstream');
+        throw new YouTubeError('upstream', { reason: 'oversized_response' });
       }
       return JSON.parse(text);
-    } catch {
-      throw new YouTubeError('upstream');
+    } catch (err) {
+      if (err instanceof YouTubeError) throw err;
+      const reason = err && err.name === 'AbortError' ? 'timeout' : 'network_or_parse';
+      throw new YouTubeError('upstream', { reason });
     } finally {
       clearTimeout(timer);
     }

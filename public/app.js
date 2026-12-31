@@ -16,8 +16,8 @@
   const CHAT_KEEP = 50;
   const CHAT_DOM_LIMIT = 200;
   const SEARCH_MAX = 200;
-  const LIVE_SEARCH_MIN = 3;
-  const LIVE_SEARCH_DEBOUNCE_MS = 280;
+  const LIVE_SEARCH_MIN = 4;
+  const LIVE_SEARCH_DEBOUNCE_MS = 550;
   const SEARCH_LINK_RE = /^(https?:|www\.|(m\.)?youtube\.com|youtu\.be)/i;
   const PLAYER_STATE = { ENDED: 0, PLAYING: 1, BUFFERING: 3 };
 
@@ -52,7 +52,8 @@
     server_error: 'Something went wrong on the server. Try again.',
     search_disabled: 'Search is not available on this server. Paste a link or video ID instead.',
     bad_query: 'That search is not valid. Try different words.',
-    search_failed: 'Search failed. Try again in a moment.',
+    search_failed: 'Search failed on the server. Paste a YouTube link or check Render logs.',
+    search_quota: 'Daily YouTube search quota reached. Paste a YouTube link or video ID directly.',
     no_session: 'Your session is not active. Reload the page.',
     busy: 'Stoic is busy right now. Try again shortly.',
     unauthorized: 'Your session is not active. Reload the page to continue.',
