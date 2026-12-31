@@ -22,7 +22,8 @@ const RESULT_LIMIT = 10;
 const EMBED_ORIGIN = 'https://www.youtube.com';
 const SEARCH_ENDPOINT = 'https://www.googleapis.com/youtube/v3/search';
 const VIDEOS_ENDPOINT = 'https://www.googleapis.com/youtube/v3/videos';
-const FETCH_TIMEOUT_MS = 8000;
+const FETCH_TIMEOUT_MS = 5000;
+const STATS_TIMEOUT_MS = 2000;
 const MAX_RESPONSE_CHARS = 200000;
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // unverified against YouTube policy
 const CACHE_MAX_ENTRIES = 1000;
@@ -88,6 +89,7 @@ function createYouTubeService({ apiKey = '', fetchImpl = globalThis.fetch, now =
   const key = typeof apiKey === 'string' ? apiKey.trim() : '';
   const enabled = key.length > 0;
   const cache = new Map(); // "search:<query>" -> { value, expiresAt }
+  const inFlight = new Map(); // deduplicate concurrent identical searches
 
   function cacheGet(id) {
     const entry = cache.get(id);
@@ -111,7 +113,7 @@ function createYouTubeService({ apiKey = '', fetchImpl = globalThis.fetch, now =
   // Calls only the two allowed endpoints. Redirects are refused, the request times out,
   // and oversized responses are rejected. Every failure becomes a plain "upstream" error,
   // so the API key never appears in an error message or a log line.
-  async function getJson(endpoint, params) {
+  async function getJson(endpoint, params, timeoutMs = FETCH_TIMEOUT_MS) {
     if (endpoint !== SEARCH_ENDPOINT && endpoint !== VIDEOS_ENDPOINT) {
       throw new YouTubeError('upstream');
     }
@@ -122,7 +124,7 @@ function createYouTubeService({ apiKey = '', fetchImpl = globalThis.fetch, now =
     url.searchParams.set('key', key);
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await fetchImpl(url.toString(), {
         redirect: 'error',
@@ -159,7 +161,9 @@ function createYouTubeService({ apiKey = '', fetchImpl = globalThis.fetch, now =
     const cacheId = `search:${musicOnly ? 'm:' : ''}${query.toLowerCase()}`;
     const hit = cacheGet(cacheId);
     if (hit) return hit.slice();
+    if (inFlight.has(cacheId)) return (await inFlight.get(cacheId)).slice();
 
+    const work = (async () => {
     const params = {
       part: 'snippet',
       type: 'video',
@@ -191,7 +195,7 @@ function createYouTubeService({ apiKey = '', fetchImpl = globalThis.fetch, now =
         const statsData = await getJson(VIDEOS_ENDPOINT, {
           part: 'statistics,contentDetails',
           id: results.map((r) => r.videoId).join(','),
-        });
+        }, STATS_TIMEOUT_MS);
         const statsItems = Array.isArray(statsData && statsData.items) ? statsData.items : [];
         const counts = new Map();
         const durations = new Map();
@@ -213,7 +217,15 @@ function createYouTubeService({ apiKey = '', fetchImpl = globalThis.fetch, now =
     }
 
     cacheSet(cacheId, results);
-    return results.slice();
+    return results;
+    })();
+
+    inFlight.set(cacheId, work);
+    try {
+      return (await work).slice();
+    } finally {
+      inFlight.delete(cacheId);
+    }
   }
 
   // Checks a validated video ID before it is queued.

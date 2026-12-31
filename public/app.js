@@ -17,7 +17,7 @@
   const CHAT_DOM_LIMIT = 200;
   const SEARCH_MAX = 200;
   const LIVE_SEARCH_MIN = 3;
-  const LIVE_SEARCH_DEBOUNCE_MS = 420;
+  const LIVE_SEARCH_DEBOUNCE_MS = 220;
   const SEARCH_LINK_RE = /^(https?:|www\.|(m\.)?youtube\.com|youtu\.be)/i;
   const PLAYER_STATE = { ENDED: 0, PLAYING: 1, BUFFERING: 3 };
 

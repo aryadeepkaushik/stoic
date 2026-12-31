@@ -104,7 +104,7 @@
     const inRoom = roomView && !roomView.hidden;
     const title = (nowTitle?.textContent || '').trim();
     const by = (nowBy?.textContent || '').trim();
-    const hasTrack = Boolean(title) && !/nothing queued/i.test(title);
+    const hasTrack = Boolean(title) && !/nothing queued|add a video to the queue/i.test(title);
     const thumbSrc = nowThumb && !nowThumb.hidden && nowThumb.getAttribute('src') ? nowThumb.getAttribute('src') : '';
 
     if (dock) {

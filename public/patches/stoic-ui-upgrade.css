@@ -1521,3 +1521,145 @@ body[data-gallery="dark"] .gal-crate {
   .gal-vinyl-disc, .gal-pull-cord.is-swinging { animation: none; }
   * { transition-duration: 0.01ms !important; }
 }
+
+
+/* ==========================================================================
+   Warm Gallery Palette Override for Room & Lobby (replaces old midnight blue)
+   ========================================================================== */
+:root,
+body,
+body[data-gallery="light"] {
+  --color-paper: #f4f2ee;
+  --color-paper-2: #faf9f6;
+  --color-paper-3: #ebe7df;
+  --color-ink: #141413;
+  --color-ink-2: #2c2824;
+  --color-muted: #6e6a63;
+  --color-rule: rgba(20, 20, 19, 0.14);
+  --color-rule-2: rgba(20, 20, 19, 0.24);
+  --color-accent: #6b4c37;
+  --color-accent-hover: #563b2a;
+  --color-accent-ink: #faf9f6;
+  --color-focus: #b99345;
+  --color-scrim: rgba(20, 18, 15, 0.6);
+  --shadow-card: 0 24px 48px -24px rgba(20, 18, 15, 0.28);
+}
+
+body[data-gallery="dark"] {
+  color-scheme: dark;
+  --color-paper: #151412;
+  --color-paper-2: #1d1b18;
+  --color-paper-3: #27231e;
+  --color-ink: #f2efe9;
+  --color-ink-2: #ddd7cd;
+  --color-muted: #9e988e;
+  --color-rule: rgba(242, 239, 233, 0.12);
+  --color-rule-2: rgba(242, 239, 233, 0.24);
+  --color-accent: #f2efe9;
+  --color-accent-hover: #e5dfd3;
+  --color-accent-ink: #151412;
+  --color-focus: #d8b56c;
+  --color-scrim: rgba(10, 9, 8, 0.72);
+  --shadow-card: 0 24px 48px -24px rgba(0, 0, 0, 0.65);
+}
+
+/* Warm up room surfaces, player frame, rail, buttons & search skeletons */
+#view-room .player-frame,
+#view-room .player-empty {
+  background: var(--gal-elevated);
+  border-color: var(--gal-line);
+}
+#view-room .rail,
+#view-room .panel-card,
+#view-lobby .panel-card {
+  background: var(--gal-elevated);
+  border-color: var(--gal-line);
+}
+#view-room input,
+#view-lobby input {
+  background: var(--gal-card);
+  color: var(--gal-ink);
+  border-color: var(--gal-line-strong);
+}
+#view-room .btn-primary,
+#view-lobby .btn-primary {
+  background: var(--gal-ink);
+  color: var(--gal-bg);
+  border-color: var(--gal-ink);
+}
+#view-room .btn-primary:hover:not(:disabled),
+#view-lobby .btn-primary:hover:not(:disabled) {
+  opacity: 0.9;
+}
+#view-room .btn-secondary,
+#view-lobby .btn-secondary {
+  background: var(--gal-card);
+  color: var(--gal-ink);
+  border-color: var(--gal-line-strong);
+}
+#view-room .btn-secondary:hover:not(:disabled),
+#view-lobby .btn-secondary:hover:not(:disabled) {
+  background: var(--gal-wall);
+}
+#view-room .tabs {
+  border-bottom-color: var(--gal-line);
+}
+#view-room .tab[aria-selected="true"] {
+  color: var(--gal-ink);
+}
+#view-room .tabs-indicator {
+  background: var(--gal-ink);
+}
+#view-room .result-skel,
+#view-room .skel,
+#view-room .skeleton,
+#view-room [class*="skel"] {
+  background: linear-gradient(
+    90deg,
+    var(--gal-wall) 25%,
+    var(--gal-card) 50%,
+    var(--gal-wall) 75%
+  ) !important;
+  background-size: 200% 100% !important;
+}
+#view-room .results-list li,
+#view-room .queue li {
+  border-color: var(--gal-line);
+}
+#view-room .results-list li:hover,
+#view-room .queue li:hover {
+  background: rgba(185, 147, 69, 0.08);
+}
+body[data-gallery="dark"] #view-room .player-frame,
+body[data-gallery="dark"] #view-room .player-empty {
+  background: #1b1916;
+  border-color: rgba(242, 239, 233, 0.12);
+}
+body[data-gallery="dark"] #view-room .btn-secondary,
+body[data-gallery="dark"] #view-lobby .btn-secondary {
+  background: #24211d;
+  color: #f2efe9;
+  border-color: rgba(242, 239, 233, 0.18);
+}
+body[data-gallery="dark"] #view-room .btn-secondary:hover:not(:disabled),
+body[data-gallery="dark"] #view-lobby .btn-secondary:hover:not(:disabled) {
+  background: #2f2b25;
+}
+body[data-gallery="dark"] #view-room input,
+body[data-gallery="dark"] #view-lobby input {
+  background: #1f1c18;
+  color: #f2efe9;
+  border-color: rgba(242, 239, 233, 0.2);
+}
+body[data-gallery="dark"] #view-room .result-skel,
+body[data-gallery="dark"] #view-room .skel,
+body[data-gallery="dark"] #view-room .skeleton,
+body[data-gallery="dark"] #view-room [class*="skel"] {
+  background: linear-gradient(
+    90deg,
+    #221f1b 25%,
+    #2d2923 50%,
+    #221f1b 75%
+  ) !important;
+  background-size: 200% 100% !important;
+}
