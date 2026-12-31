@@ -84,13 +84,14 @@ function parseOrigins(value) {
     .filter(Boolean);
 }
 
-function clientIp(socket, trustProxy) {
+function clientIp(socket, trustHops) {
   const address = socket.handshake.address || 'unknown';
-  if (!trustProxy) return address;
+  if (!trustHops || trustHops <= 0) return address;
   const forwarded = socket.handshake.headers['x-forwarded-for'];
   if (typeof forwarded !== 'string') return address;
   const hops = forwarded.split(',').map((item) => item.trim()).filter(Boolean);
-  return hops.length > 0 ? hops[hops.length - 1] : address;
+  if (hops.length === 0) return address;
+  return hops[Math.max(0, hops.length - trustHops)];
 }
 
 const roomChannel = (roomId) => `room:${roomId}`;
@@ -179,6 +180,7 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
       referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
       crossOriginEmbedderPolicy: false,
       crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+      crossOriginResourcePolicy: { policy: 'same-origin' },
       hsts: isProduction ? { maxAge: 15552000, includeSubDomains: true } : false,
     }),
   );
@@ -213,6 +215,7 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
           return;
         }
       }
+      res.set('Cache-Control', 'no-store');
       setCookie(res, sid, WEEK_SECONDS);
       res.json({ ok: true, searchEnabled: yt.enabled });
     },
@@ -228,6 +231,7 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
         disconnectSession(sid, 'session_ended');
         sessions.destroy(sid);
       }
+      res.set('Cache-Control', 'no-store');
       setCookie(res, '', 0);
       res.json({ ok: true });
     },
@@ -238,7 +242,8 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
       const res = await fetch(url, {
-        headers: { 'User-Agent': 'Stoic/0.4 (listening room)' },
+        redirect: 'error',
+        headers: { 'User-Agent': 'Stoic/0.4 (listening room)', Accept: 'application/json' },
         signal: ctrl.signal,
       });
       if (!res.ok) return null;
@@ -261,7 +266,9 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
     }
     const q = typeof req.query.q === 'string' ? req.query.q.replace(/\s+/g, ' ').trim().slice(0, 120) : '';
     const artist = typeof req.query.artist === 'string' ? req.query.artist.replace(/\s+/g, ' ').trim().slice(0, 80) : '';
-    if (q.length < 2) {
+    // "." and ".." would change the path of the lyrics.ovh request below.
+    const isDotSegment = (value) => value === '.' || value === '..';
+    if (q.length < 2 || isDotSegment(q) || isDotSegment(artist)) {
       res.status(400).json({ error: 'bad_input' });
       return;
     }
@@ -296,7 +303,7 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
       const escaped = artist.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       bareTitle = q.replace(new RegExp(escaped, 'gi'), ' ').replace(/\s+/g, ' ').trim();
     }
-    if (bareTitle.length < 2) bareTitle = q;
+    if (bareTitle.length < 2 || bareTitle === '..') bareTitle = q;
 
     const attempts = [];
     if (artist && bareTitle !== artist) {
@@ -343,7 +350,8 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
     res.json({ found: false });
   });
 
-  app.get('/api/search', limitHttp('search', 10, MINUTE), requireStoicHeader, async (req, res) => {
+  // The hourly cap protects the daily YouTube API quota from one address.
+  app.get('/api/search', limitHttp('search', 10, MINUTE), limitHttp('search_hour', 30, HOUR), requireStoicHeader, async (req, res) => {
     res.set('Cache-Control', 'no-store');
 
     const sid = sessions.fromCookieHeader(req.headers.cookie);
@@ -385,8 +393,11 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
   });
 
   // Error handler: never returns stack traces or raw error messages.
-  app.use((err, req, res, next) => {
+  app.use((err, _req, res, next) => {
     if (res.headersSent) return next(err);
+    if (err && err.type === 'entity.parse.failed') {
+      return res.status(400).json({ error: 'bad_input' });
+    }
     const status =
       Number.isInteger(err.status) && err.status >= 400 && err.status < 600 ? err.status : 500;
     if (status >= 500) {
@@ -394,16 +405,6 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
       return res.status(500).json({ error: 'server_error' });
     }
     return res.status(status).json({ error: 'bad_request' });
-  });
-
-  // Never leak HTML stack traces on malformed JSON or unexpected HTTP errors.
-  app.use((err, _req, res, _next) => {
-    if (err && err.type === 'entity.parse.failed') {
-      res.status(400).json({ error: 'bad_input' });
-      return;
-    }
-    logError('http', err);
-    res.status(500).json({ error: 'server_error' });
   });
 
   // ---------- Socket.IO ----------
@@ -427,6 +428,11 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
       callback(null, allowedOrigins.includes(origin));
     },
   });
+
+  function emitActivity(roomId, text) {
+    if (!roomId || typeof text !== 'string' || !text.trim()) return;
+    io.to(roomChannel(roomId)).emit('activity', { text: text.trim().slice(0, 160), at: Date.now() });
+  }
 
   function disconnectSession(sid, reason) {
     for (const socket of Array.from(io.sockets.sockets.values())) {
@@ -483,7 +489,7 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
     const sid = sessions.fromCookieHeader(socket.handshake.headers.cookie);
     if (!sid || !sessions.isValid(sid)) return next(new Error('unauthorized'));
 
-    const ip = clientIp(socket, trustProxy);
+    const ip = clientIp(socket, trustHops);
     const open = ipCounts.get(ip) || 0;
     if (open >= MAX_SOCKETS_PER_IP) return next(new Error('too_many_connections'));
     ipCounts.set(ip, open + 1);
@@ -584,8 +590,18 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
       if (!roomId) return {};
 
       clearRoomChannels(socket);
+      // Other tabs of this session must stop receiving the room's chat and updates.
+      const otherTabs = Array.from(io.sockets.sockets.values()).filter(
+        (other) => other.data.sid === sid && other.data.roomId === roomId,
+      );
       try {
         store.leave({ roomId, sid });
+        // If the host left, the 'closed' handler has already cleared these tabs.
+        for (const other of otherTabs) {
+          if (other.data.roomId !== roomId) continue;
+          clearRoomChannels(other);
+          notify(other, 'left', { disconnect: false });
+        }
       } catch (err) {
         if (!isCode(err, 'not_member')) throw err;
       }

@@ -3327,3 +3327,30 @@ html::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 .hero .hero-text p, .hero .hero-accent { color: var(--color-ink-2); opacity: 1; }
 #queue li.current { box-shadow: inset 3px 0 0 var(--color-ink); background: var(--color-paper-3); }
 .btn { transition-duration: 0.2s; }
+
+/* ---------- Security & Modal Overflow Hardening ---------- */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+input[type="text"],
+input[type="url"],
+input[type="email"],
+input[type="password"],
+input:not([type]),
+textarea,
+select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

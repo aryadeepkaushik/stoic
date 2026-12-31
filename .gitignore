@@ -12,3 +12,12 @@ node_modules/
 
 Thumbs.db
 
+# Security & local persistence
+.env.*
+!.env.example
+data/
+*.db
+*.sqlite
+*.sqlite3
+*.pem
+*.key
