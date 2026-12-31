@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'stoic-shell-v8';
+const CACHE_NAME = 'stoic-shell-v10';
 const SHELL_ASSETS = ['/', '/style.css', '/patches/settings-modal-fix.css', '/patches/stoic-ui-upgrade.css', '/app.js', '/theme.js', '/effects.js', '/live.js', '/favicon.svg', '/manifest.json'];
 
 self.addEventListener('install', (event) => {

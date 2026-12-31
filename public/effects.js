@@ -32,7 +32,7 @@
   // React Bits-style spotlight cursor tracking for glass cards.
   if (!reduced) {
     const bindSpotlight = () => {
-      document.querySelectorAll('.steps li, .panel-card, .figures li').forEach((card) => {
+      document.querySelectorAll('.steps li, .bento-tile, .panel-card, .figures li').forEach((card) => {
         if (card.dataset.spotlightBound) return;
         card.dataset.spotlightBound = '1';
         card.addEventListener('pointermove', (e) => {

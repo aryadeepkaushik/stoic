@@ -7,7 +7,7 @@
 <p>Private, invite-only rooms where friends listen to YouTube together, in sync.<br />No accounts. No database.</p>
  
 <p>
-  <img src="https://img.shields.io/badge/Node.js-22%2B-02071d?style=flat-square&logo=node.js&logoColor=6bcbf7" alt="Node.js 22+" />
+  <img src="https://img.shields.io/badge/Node.js-18%2B-02071d?style=flat-square&logo=node.js&logoColor=6bcbf7" alt="Node.js 18+" />
   <img src="https://img.shields.io/badge/Express-4.21-02071d?style=flat-square&logo=express&logoColor=6bcbf7" alt="Express 4.21" />
   <img src="https://img.shields.io/badge/Socket.IO-4.8-02071d?style=flat-square&logo=socket.io&logoColor=6bcbf7" alt="Socket.IO 4.8" />
   <img src="https://img.shields.io/badge/YouTube-Official_Embed-02071d?style=flat-square&logo=youtube&logoColor=6bcbf7" alt="YouTube official embed" />
@@ -62,7 +62,7 @@ Each room holds up to **10 people**. Rooms exist only in server memory, so they 
  
 ## Quick start
  
-**You need:** [Node.js](https://nodejs.org) 22 or newer, and a YouTube Data API v3 key.
+**You need:** [Node.js](https://nodejs.org) 18 or newer, and a YouTube Data API v3 key.
  
 <details>
 <summary><strong>How to get a YouTube API key</strong></summary>

@@ -67,7 +67,6 @@
     closed: 'The host left, so this room is closed.',
     idle: 'This room closed after a day without activity.',
     session_ended: 'You logged out, so you left the room.',
-    left: 'You left this room in another tab.',
     session_expired: 'Your session ended. Start or join a room again.',
   };
 
@@ -2366,9 +2365,7 @@
       renderResults(list);
     } catch (err) {
       if (seq !== S.searchSeq) return;
-      // Never leave the loading placeholders on screen after a failure.
-      listEl.replaceChildren();
-      $('results-state').textContent = errorText(err);
+      if (!isLive) setStatus('add-error', errorText(err));
     } finally {
       if (!isLive) setBusy(button, false);
     }
