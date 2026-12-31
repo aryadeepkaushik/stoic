@@ -2366,7 +2366,9 @@
       renderResults(list);
     } catch (err) {
       if (seq !== S.searchSeq) return;
-      if (!isLive) setStatus('add-error', errorText(err));
+      // Never leave the loading placeholders on screen after a failure.
+      listEl.replaceChildren();
+      $('results-state').textContent = errorText(err);
     } finally {
       if (!isLive) setBusy(button, false);
     }
@@ -2393,19 +2395,10 @@
     await runSearch(q, false);
   }
 
+  // Search runs only on Enter or the button, so typing does not use up the search limit.
   function onAddInput() {
     clearTimeout(S.liveSearchTimer);
-    if (!S.searchEnabled) return;
-    const q = $('add-input').value.trim();
-    if (q.length < LIVE_SEARCH_MIN || q.length > SEARCH_MAX || SEARCH_LINK_RE.test(q) || VIDEO_ID_RE.test(q)) {
-      if (!q) $('results').hidden = true;
-      return;
-    }
-    setStatus('add-error', '');
-    S.liveSearchTimer = setTimeout(() => {
-      const current = $('add-input').value.trim();
-      if (current === q) runSearch(current, true);
-    }, LIVE_SEARCH_DEBOUNCE_MS);
+    if (!$('add-input').value.trim()) $('results').hidden = true;
   }
 
   function renderResults(results) {

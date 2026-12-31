@@ -354,7 +354,7 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
   });
 
   // The hourly cap protects the daily YouTube API quota from one address.
-  app.get('/api/search', limitHttp('search', 10, MINUTE), limitHttp('search_hour', 30, HOUR), requireStoicHeader, async (req, res) => {
+  app.get('/api/search', limitHttp('search', 10, MINUTE), limitHttp('search_hour', 60, HOUR), requireStoicHeader, async (req, res) => {
     res.set('Cache-Control', 'no-store');
 
     const sid = sessions.fromCookieHeader(req.headers.cookie);

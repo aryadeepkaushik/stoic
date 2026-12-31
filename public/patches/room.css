@@ -13,7 +13,6 @@
 
 #view-room .btn,
 #view-room input,
-#view-room .tab,
 #view-room .react-btn { border-radius: var(--radius-sm); }
 #view-room .player-frame { border-radius: var(--radius-md); overflow: hidden; }
 
