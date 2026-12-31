@@ -424,7 +424,7 @@ function createStoicServer({ env = process.env, youtube, roomStore, sessionStore
     res.json({ found: false });
   });
 
-  app.get('/api/search', limitHttp('search', 10, MINUTE), requireStoicHeader, async (req, res) => {
+  app.get('/api/search', limitHttp('search', 30, MINUTE), requireStoicHeader, async (req, res) => {
     res.set('Cache-Control', 'no-store');
 
     const sid = sessions.fromCookieHeader(req.headers.cookie);

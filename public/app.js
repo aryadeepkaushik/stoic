@@ -17,7 +17,7 @@
   const CHAT_DOM_LIMIT = 200;
   const SEARCH_MAX = 200;
   const LIVE_SEARCH_MIN = 3;
-  const LIVE_SEARCH_DEBOUNCE_MS = 220;
+  const LIVE_SEARCH_DEBOUNCE_MS = 280;
   const SEARCH_LINK_RE = /^(https?:|www\.|(m\.)?youtube\.com|youtu\.be)/i;
   const PLAYER_STATE = { ENDED: 0, PLAYING: 1, BUFFERING: 3 };
 
@@ -304,16 +304,32 @@
   // ---------- Network ----------
 
   // Plain HTTP call to our own server. Sends the CSRF header on every request.
-  async function api(path, method) {
+  async function api(path, method, opts) {
+    const options = opts && typeof opts === 'object' ? opts : {};
+    const timeoutMs = Number(options.timeoutMs) || 8500;
+    const ctrl = new AbortController();
+    const externalSignal = options.signal;
+    const onExternalAbort = () => ctrl.abort();
+    if (externalSignal) {
+      if (externalSignal.aborted) throw new AppError('aborted');
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     let response;
     try {
       response = await fetch(path, {
         method: method || 'GET',
         credentials: 'same-origin',
         headers: { 'X-Stoic': '1' },
+        signal: ctrl.signal,
       });
     } catch (err) {
+      if (externalSignal && externalSignal.aborted) throw new AppError('aborted');
+      if (err && err.name === 'AbortError') throw new AppError('timeout');
       throw new AppError('offline');
+    } finally {
+      clearTimeout(timer);
+      if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort);
     }
     let data = null;
     try {
@@ -2335,12 +2351,18 @@
   async function runSearch(q, isLive) {
     const button = $('search-btn');
     const key = q.toLowerCase();
+    if (S.searchAbort) {
+      try { S.searchAbort.abort(); } catch {}
+      S.searchAbort = null;
+    }
     if (S.searchCache.has(key)) {
       setStatus('add-error', '');
       renderResults(S.searchCache.get(key));
       return;
     }
     const seq = ++S.searchSeq;
+    const ctrl = new AbortController();
+    S.searchAbort = ctrl;
     if (!isLive) setBusy(button, true);
     const listEl = $('results-list');
     listEl.replaceChildren();
@@ -2354,7 +2376,10 @@
     $('results-state').textContent = 'Searching…';
     $('results').hidden = false;
     try {
-      const results = await api(`/api/search?q=${encodeURIComponent(q)}`);
+      const results = await api(`/api/search?q=${encodeURIComponent(q)}`, 'GET', {
+        signal: ctrl.signal,
+        timeoutMs: 7000,
+      });
       if (seq !== S.searchSeq) return;
       const list = Array.isArray(results) ? results : [];
       S.searchCache.set(key, list);
@@ -2364,9 +2389,17 @@
       }
       renderResults(list);
     } catch (err) {
-      if (seq !== S.searchSeq) return;
-      if (!isLive) setStatus('add-error', errorText(err));
+      if (seq !== S.searchSeq || (err && err.code === 'aborted')) return;
+      listEl.replaceChildren();
+      const msg = (err && err.code === 'timeout')
+        ? 'Search timed out. Press “Search YouTube” to retry.'
+        : (err && err.code === 'rate_limited')
+          ? 'Too many searches right now. Wait a few seconds and try again.'
+          : errorText(err);
+      $('results-state').textContent = msg;
+      setStatus('add-error', msg);
     } finally {
+      if (S.searchAbort === ctrl) S.searchAbort = null;
       if (!isLive) setBusy(button, false);
     }
   }

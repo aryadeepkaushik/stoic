@@ -189,28 +189,91 @@ function createYouTubeService({ apiKey = '', fetchImpl = globalThis.fetch, now =
       });
     }
 
-    // Fetch view counts in a single cheap batch (1 quota unit) and sort popular results first.
+    // Fetch snippet (categoryId), statistics (viewCount), and contentDetails (duration)
+    // in a single batch (1 quota unit), then rank with intent-aware priority:
+    // - Music/song queries float official songs & audio tracks to the top.
+    // - Non-music video queries (tutorial, review, podcast, gameplay, etc.) float videos to the top.
+    // - Log-scaled view count acts as a tiebreaker so unrelated viral clips cannot hijack #1.
     if (results.length > 0) {
       try {
         const statsData = await getJson(VIDEOS_ENDPOINT, {
-          part: 'statistics,contentDetails',
+          part: 'snippet,statistics,contentDetails',
           id: results.map((r) => r.videoId).join(','),
         }, STATS_TIMEOUT_MS);
         const statsItems = Array.isArray(statsData && statsData.items) ? statsData.items : [];
         const counts = new Map();
         const durations = new Map();
+        const categories = new Map();
         for (const s of statsItems) {
           if (!s || !isVideoId(s.id)) continue;
           if (s.statistics) counts.set(s.id, Number.parseInt(s.statistics.viewCount, 10) || 0);
           if (s.contentDetails && s.contentDetails.duration) {
             durations.set(s.id, parseDurationSec(s.contentDetails.duration));
           }
+          if (s.snippet && typeof s.snippet.categoryId === 'string') {
+            categories.set(s.id, s.snippet.categoryId);
+          }
         }
-        for (const r of results) {
-          if (counts.has(r.videoId)) r.viewCount = counts.get(r.videoId);
-          if (durations.has(r.videoId)) r.durationSec = durations.get(r.videoId);
-        }
-        results.sort((a, b) => b.viewCount - a.viewCount);
+
+        const qLower = query.toLowerCase();
+        const qTerms = qLower.split(/\s+/).filter((t) => t.length >= 2);
+        const VIDEO_INTENT_RE = /\b(tutorial|review|podcast|interview|vlog|trailer|gameplay|walkthrough|explained|documentary|highlights?|reaction|full match|lecture|news|unboxing|guide|how to|comedy|prank|scene|episode|ep\s*\d+|top\s*\d+|vs\.?|car|cars|racing|race|crash|drift|exhaust|sound check)\b/i;
+        const MUSIC_INTENT_RE = /\b(song|audio|lyrics?|official audio|official video|music video|remix|acoustic|cover|album|instrumental|slowed|reverb|lofi|lo-fi|feat\.?|ft\.?|track|music|mv|ost|theme|soundtrack|beat|type beat|prod\.?)\b/i;
+        const MUSIC_TITLE_RE = /\b(official audio|official music video|official video|official visualizer|visualizer|lyrics?|lyric video|audio|music video|ft\.?|feat\.?|remix|acoustic|mv)\b/i;
+        const OFFICIAL_CHAN_RE = /(- topic$|vevo$|records$|music$|official|t-series|sony music|warner|universal|atlantic|republic|def jam|interscope|columbia|xo|ovo|yg|hybe|jyp|smtown)/i;
+        const CLUTTER_ON_MUSIC_RE = /\b(reaction|reacts|review|tutorial|podcast|interview|lesson|how to play|karaoke|1 hour|10 hours|loop|sped up|nightcore|bass boosted|ranking|tier list|explained|breakdown|unboxing)\b/i;
+
+        const explicitVideoIntent = !musicOnly && VIDEO_INTENT_RE.test(qLower);
+        const explicitMusicIntent = musicOnly || MUSIC_INTENT_RE.test(qLower);
+        const musicCount = results.filter((r) => categories.get(r.videoId) === '10').length;
+        const preferMusic = explicitMusicIntent || (!explicitVideoIntent && musicCount >= 2);
+
+        const scored = results.map((r, idx) => {
+          const catId = categories.get(r.videoId) || '';
+          const vc = counts.has(r.videoId) ? counts.get(r.videoId) : 0;
+          const dur = durations.has(r.videoId) ? durations.get(r.videoId) : 0;
+          r.viewCount = vc;
+          r.durationSec = dur;
+
+          const tLower = r.title.toLowerCase();
+          const cLower = r.channel.toLowerCase();
+          let score = (results.length - idx) * 2.4; // keep YouTube relevance order meaningful
+
+          // Exact phrase & term coverage
+          if (tLower.includes(qLower)) score += 14;
+          else if (qTerms.length > 1) {
+            const matched = qTerms.filter((t) => tLower.includes(t) || cLower.includes(t)).length;
+            score += (matched / qTerms.length) * 10;
+          }
+
+          // Log-scaled popularity tiebreaker (prevents unrelated 500M-view clips hijacking #1)
+          if (vc > 0) score += Math.log10(vc + 1) * 1.6;
+
+          const isMusicCat = catId === '10';
+          const hasMusicTitle = MUSIC_TITLE_RE.test(r.title);
+          const hasOfficialChan = OFFICIAL_CHAN_RE.test(cLower);
+          const isClutter = CLUTTER_ON_MUSIC_RE.test(r.title);
+
+          if (preferMusic) {
+            if (isMusicCat) score += 16;
+            if (hasOfficialChan) score += 10;
+            if (hasMusicTitle) score += 8;
+            if (dur >= 75 && dur <= 480) score += 5; // typical song length (1:15 - 8:00)
+            if (dur > 0 && dur < 55) score -= 12; // likely a Short
+            if (dur > 1800 && !/\b(album|mix|playlist|concert|live)\b/i.test(qLower)) score -= 10;
+            if (isClutter && !VIDEO_INTENT_RE.test(qLower)) score -= 14;
+          } else {
+            // Video/non-music intent: favor actual videos matching query over unrelated audio tracks
+            if (!isMusicCat) score += 12;
+            if (/- topic$/i.test(cLower) && !MUSIC_INTENT_RE.test(qLower)) score -= 12;
+            if (isClutter && VIDEO_INTENT_RE.test(qLower)) score += 6;
+          }
+
+          return { r, score, idx };
+        });
+
+        scored.sort((a, b) => (b.score - a.score) || (b.r.viewCount - a.r.viewCount) || (a.idx - b.idx));
+        results.splice(0, results.length, ...scored.map((s) => s.r));
       } catch {
         // Keep relevance order if stats lookup fails.
       }
